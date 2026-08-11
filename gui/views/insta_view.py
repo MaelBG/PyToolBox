@@ -70,13 +70,12 @@ class InstagramView(ctk.CTkFrame):
         )
         subtitle.pack(anchor="w", pady=(3, 0))
 
-        # Botão de Gerenciamento de Conta
         self.auth_btn = ctk.CTkButton(
             header_frame,
             text="Conectar Conta",
             font=FONT_SMALL,
-            height=32,
-            corner_radius=6,
+            height=34,
+            corner_radius=8,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
@@ -103,7 +102,7 @@ class InstagramView(ctk.CTkFrame):
         card = ctk.CTkFrame(
             self,
             fg_color=COLORS["bg_card"],
-            corner_radius=8,
+            corner_radius=12,
             border_width=1,
             border_color=COLORS["border"],
         )
@@ -119,8 +118,9 @@ class InstagramView(ctk.CTkFrame):
             card,
             values=["Publicação / Reel", "Foto de Perfil", "Múltiplos Posts"],
             command=self._on_mode_change,
-            font=FONT_BODY,
-            height=32,
+            font=FONT_BODY_BOLD,
+            height=36,
+            corner_radius=8,
         )
         self.mode_segmented.set("Publicação / Reel")
         self.mode_segmented.grid(
@@ -142,7 +142,7 @@ class InstagramView(ctk.CTkFrame):
             placeholder_text="https://www.instagram.com/p/...",
             font=FONT_BODY,
             height=36,
-            corner_radius=6,
+            corner_radius=8,
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
@@ -153,9 +153,9 @@ class InstagramView(ctk.CTkFrame):
             input_container,
             text="Colar",
             font=FONT_BODY,
-            width=65,
+            width=70,
             height=36,
-            corner_radius=6,
+            corner_radius=8,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
@@ -188,7 +188,7 @@ class InstagramView(ctk.CTkFrame):
             folder_frame,
             font=FONT_BODY,
             height=36,
-            corner_radius=6,
+            corner_radius=8,
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
@@ -202,7 +202,7 @@ class InstagramView(ctk.CTkFrame):
             font=FONT_BODY,
             width=90,
             height=36,
-            corner_radius=6,
+            corner_radius=8,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
@@ -216,7 +216,7 @@ class InstagramView(ctk.CTkFrame):
             font=FONT_BODY,
             width=65,
             height=36,
-            corner_radius=6,
+            corner_radius=8,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
@@ -247,9 +247,9 @@ class InstagramView(ctk.CTkFrame):
             action_bar,
             text="Iniciar Download",
             font=FONT_BODY_BOLD,
-            height=38,
-            width=160,
-            corner_radius=6,
+            height=42,
+            width=170,
+            corner_radius=8,
             fg_color=COLORS["insta_primary"],
             hover_color=COLORS["insta_hover"],
             text_color="#FFFFFF",
