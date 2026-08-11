@@ -1,7 +1,9 @@
 import os
 from collections.abc import Callable
+from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PdfReadError
 
 
 class PdfService:
@@ -22,6 +24,13 @@ class PdfService:
             self.log_callback(message)
         else:
             print(f"[PdfService] {message}")
+
+    @staticmethod
+    def _resolve_safe_output(path_str: str) -> str:
+        """Resolve e cria os diretórios pais necessários para o arquivo de saída de forma segura."""
+        out = Path(path_str).resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        return str(out)
 
     @staticmethod
     def get_pdf_info(pdf_path: str) -> dict:
@@ -88,20 +97,21 @@ class PdfService:
                 )
                 writer.append(path)
 
-            out_dir = os.path.dirname(os.path.abspath(output_path))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-
-            with open(output_path, "wb") as f_out:
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
                 writer.write(f_out)
-            writer.close()
 
-            self._log(f"[CONCLUÍDO] PDF mesclado com sucesso salvo em:\n  -> {output_path}")
+            self._log(f"[CONCLUÍDO] PDF mesclado com sucesso salvo em:\n  -> {safe_out}")
             return True
 
-        except Exception as e:
+        except (PdfReadError, OSError) as e:
             self._log(f"[ERRO] Falha ao mesclar PDFs: {e}")
             return False
+        except Exception as e:
+            self._log(f"[ERRO] Falha inesperada ao mesclar PDFs: {e}")
+            return False
+        finally:
+            writer.close()
 
     @staticmethod
     def _parse_page_ranges(range_str: str, total_pages: int) -> list[int]:
@@ -162,6 +172,7 @@ class PdfService:
             self._log("[ERRO] Caminho de saída não informado.")
             return False
 
+        writer = PdfWriter()
         try:
             reader = PdfReader(pdf_path)
             if reader.is_encrypted:
@@ -180,27 +191,27 @@ class PdfService:
             self._log(
                 f"[INFO] Documento com {total_pages} páginas. Extraindo páginas: {[p + 1 for p in pages_to_extract]}..."
             )
-            writer = PdfWriter()
 
             for page_num in pages_to_extract:
                 writer.add_page(reader.pages[page_num])
 
-            out_dir = os.path.dirname(os.path.abspath(output_path))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-
-            with open(output_path, "wb") as f_out:
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
                 writer.write(f_out)
-            writer.close()
 
             self._log(
-                f"[CONCLUÍDO] {len(pages_to_extract)} página(s) extraída(s) com sucesso em:\n  -> {output_path}"
+                f"[CONCLUÍDO] {len(pages_to_extract)} página(s) extraída(s) com sucesso em:\n  -> {safe_out}"
             )
             return True
 
-        except Exception as e:
+        except (PdfReadError, OSError) as e:
             self._log(f"[ERRO] Falha na extração de páginas: {e}")
             return False
+        except Exception as e:
+            self._log(f"[ERRO] Falha inesperada: {e}")
+            return False
+        finally:
+            writer.close()
 
     def protect_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
         """
@@ -226,30 +237,30 @@ class PdfService:
             self._log("[ERRO] Caminho de saída não informado.")
             return False
 
+        writer = PdfWriter()
         try:
             reader = PdfReader(pdf_path)
-            writer = PdfWriter()
-
             for page in reader.pages:
                 writer.add_page(page)
 
             self._log("[INFO] Aplicando criptografia ao documento...")
             writer.encrypt(user_password=password, owner_password=password, use_128bit=True)
 
-            out_dir = os.path.dirname(os.path.abspath(output_path))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-
-            with open(output_path, "wb") as f_out:
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
                 writer.write(f_out)
-            writer.close()
 
-            self._log(f"[CONCLUÍDO] PDF criptografado e salvo com sucesso em:\n  -> {output_path}")
+            self._log(f"[CONCLUÍDO] PDF criptografado e salvo com sucesso em:\n  -> {safe_out}")
             return True
 
-        except Exception as e:
+        except (PdfReadError, OSError) as e:
             self._log(f"[ERRO] Falha ao proteger PDF: {e}")
             return False
+        except Exception as e:
+            self._log(f"[ERRO] Falha inesperada ao proteger PDF: {e}")
+            return False
+        finally:
+            writer.close()
 
     def unlock_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
         """
@@ -271,6 +282,7 @@ class PdfService:
             self._log("[ERRO] Caminho de saída não informado.")
             return False
 
+        writer = PdfWriter()
         try:
             reader = PdfReader(pdf_path)
             if reader.is_encrypted:
@@ -279,23 +291,23 @@ class PdfService:
                     self._log("[ERRO] Senha incorreta para desbloquear o PDF.")
                     return False
 
-            writer = PdfWriter()
             for page in reader.pages:
                 writer.add_page(page)
 
-            out_dir = os.path.dirname(os.path.abspath(output_path))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-
-            with open(output_path, "wb") as f_out:
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
                 writer.write(f_out)
-            writer.close()
 
-            self._log(f"[CONCLUÍDO] PDF desbloqueado e salvo em:\n  -> {output_path}")
+            self._log(f"[CONCLUÍDO] PDF desbloqueado e salvo em:\n  -> {safe_out}")
             return True
-        except Exception as e:
+        except (PdfReadError, OSError) as e:
             self._log(f"[ERRO] Falha ao desbloquear PDF: {e}")
             return False
+        except Exception as e:
+            self._log(f"[ERRO] Falha inesperada ao desbloquear PDF: {e}")
+            return False
+        finally:
+            writer.close()
 
     def extract_text(self, pdf_path: str, output_txt_path: str) -> bool:
         """
@@ -327,18 +339,18 @@ class PdfService:
                 extracted_lines.append(f"--- PÁGINA {idx} ---\n\n{page_text.strip()}\n\n")
 
             full_text = "".join(extracted_lines)
-            out_dir = os.path.dirname(os.path.abspath(output_txt_path))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-
-            with open(output_txt_path, "w", encoding="utf-8") as f_out:
+            safe_out = self._resolve_safe_output(output_txt_path)
+            with open(safe_out, "w", encoding="utf-8") as f_out:
                 f_out.write(full_text)
 
             self._log(
-                f"[CONCLUÍDO] Texto extraído com sucesso ({len(full_text)} caracteres):\n  -> {output_txt_path}"
+                f"[CONCLUÍDO] Texto extraído com sucesso ({len(full_text)} caracteres):\n  -> {safe_out}"
             )
             return True
 
-        except Exception as e:
+        except (PdfReadError, OSError) as e:
             self._log(f"[ERRO] Falha ao extrair texto: {e}")
+            return False
+        except Exception as e:
+            self._log(f"[ERRO] Falha inesperada ao extrair texto: {e}")
             return False

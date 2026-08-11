@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    name: Test & Lint (Python ${{ matrix.python-version }} on ${{ matrix.os }})
+    name: Test, Lint & Security (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -45,6 +45,10 @@ jobs:
         run: |
           ruff format --check .
 
-      - name: Run Tests with Pytest
+      - name: Run Bandit Security Scan
         run: |
-          pytest
+          bandit -r core/ gui/ -ll
+
+      - name: Run Pytest Suite (Unit, Integration & Security Tests)
+        run: |
+          pytest -v

@@ -2,6 +2,7 @@ import contextlib
 import os
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import instaloader
 
@@ -42,6 +43,39 @@ class InstagramDownloaderService:
         else:
             print(f"[InstagramService] {message}")
 
+    @staticmethod
+    def sanitize_username(username: str) -> str:
+        """
+        Sanitiza o nome de usuário garantindo que não contenha caracteres de path traversal.
+        Nomes no Instagram contêm apenas caracteres alfanuméricos, pontos e sublinhados.
+        """
+        if not username:
+            return ""
+        username = username.strip().lstrip("@")
+        cleaned = re.sub(r"[^A-Za-z0-9_.]", "", username)
+        cleaned = re.sub(r"\.+", ".", cleaned)
+        return cleaned.strip(".")
+
+    @staticmethod
+    def _resolve_safe_dir(folder: str) -> str:
+        """Resolve caminho absoluto seguro para gravação de arquivos."""
+        resolved = Path(folder).resolve()
+        resolved.mkdir(parents=True, exist_ok=True)
+        return str(resolved)
+
+    def _write_secure_session_file(self, content: str) -> None:
+        """Grava o arquivo de sessão com permissões restritas (600)."""
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        mode = 0o600
+        try:
+            fd = os.open(self.session_file, flags, mode)
+            with open(fd, "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError:
+            # Fallback para gravação padrão se os.open falhar
+            with open(self.session_file, "w", encoding="utf-8") as f:
+                f.write(content)
+
     def is_logged_in(self) -> bool:
         """Verifica se há uma sessão autenticada ativa."""
         return bool(self.loader.context.is_logged_in)
@@ -54,7 +88,7 @@ class InstagramDownloaderService:
 
     def login_with_credentials(self, username: str, password: str) -> bool:
         """Efetua login com usuário e senha e salva a sessão localmente."""
-        username = username.strip().replace("@", "")
+        username = self.sanitize_username(username)
         if not username or not password:
             self._log("[ERRO] Usuário e senha são obrigatórios.")
             return False
@@ -73,6 +107,7 @@ class InstagramDownloaderService:
     def login_with_sessionid(self, sessionid: str, username: str = "") -> bool:
         """Efetua login utilizando o cookie sessionid do navegador."""
         sessionid = sessionid.strip()
+        sanitized_user = self.sanitize_username(username)
         if not sessionid:
             self._log("[ERRO] Cookie sessionid não fornecido.")
             return False
@@ -88,11 +123,10 @@ class InstagramDownloaderService:
                     "ds_user_id", user_id, domain=".instagram.com"
                 )
 
-            # Salva o sessionid em arquivo local de forma segura
-            with open(self.session_file, "w", encoding="utf-8") as f:
-                f.write(f"cookie:{sessionid}:{username.strip()}")
+            # Salva o sessionid em arquivo local com permissões restritas
+            self._write_secure_session_file(f"cookie:{sessionid}:{sanitized_user}")
 
-            self.current_user = username.strip() or "Sessão Ativa"
+            self.current_user = sanitized_user or "Sessão Ativa"
             self._log("[CONTA] Sessão autenticada via cookie com sucesso.")
             return True
         except Exception as e:
@@ -172,11 +206,11 @@ class InstagramDownloaderService:
             self._log("[ERRO] URL ou identificador de post inválido.")
             return False
 
+        safe_output = self._resolve_safe_dir(output_folder)
         self._log(f"[INFO] Identificador localizado: {shortcode}")
-        self._log(f"[INFO] Diretório de destino: {output_folder}")
+        self._log(f"[INFO] Diretório de destino: {safe_output}")
 
-        os.makedirs(output_folder, exist_ok=True)
-        self.loader.dirname_pattern = os.path.join(output_folder, "{target}")
+        self.loader.dirname_pattern = os.path.join(safe_output, "{target}")
 
         try:
             self._log("[INFO] Conectando ao Instagram...")
@@ -209,13 +243,13 @@ class InstagramDownloaderService:
 
     def download_profile_pic(self, username: str, output_folder: str) -> bool:
         """Baixa a foto de perfil em alta resolução."""
-        username = username.strip().replace("@", "")
+        username = self.sanitize_username(username)
         if not username:
-            self._log("[ERRO] Nome de usuário não fornecido.")
+            self._log("[ERRO] Nome de usuário não fornecido ou inválido.")
             return False
 
-        os.makedirs(output_folder, exist_ok=True)
-        self.loader.dirname_pattern = os.path.join(output_folder, "{target}")
+        safe_output = self._resolve_safe_dir(output_folder)
+        self.loader.dirname_pattern = os.path.join(safe_output, "{target}")
 
         try:
             self._log(f"[INFO] Consultando perfil: @{username}...")
@@ -244,13 +278,13 @@ class InstagramDownloaderService:
 
     def download_profile_posts(self, username: str, output_folder: str, max_posts: int = 5) -> bool:
         """Baixa as publicações mais recentes de um perfil público."""
-        username = username.strip().replace("@", "")
+        username = self.sanitize_username(username)
         if not username:
-            self._log("[ERRO] Nome de usuário não fornecido.")
+            self._log("[ERRO] Nome de usuário não fornecido ou inválido.")
             return False
 
-        os.makedirs(output_folder, exist_ok=True)
-        self.loader.dirname_pattern = os.path.join(output_folder, "{target}")
+        safe_output = self._resolve_safe_dir(output_folder)
+        self.loader.dirname_pattern = os.path.join(safe_output, "{target}")
 
         try:
             self._log(f"[INFO] Consultando perfil: @{username}...")
