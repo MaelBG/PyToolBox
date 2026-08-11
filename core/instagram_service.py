@@ -1,6 +1,8 @@
+import contextlib
 import os
 import re
-from typing import Callable, Optional
+from collections.abc import Callable
+
 import instaloader
 
 
@@ -11,10 +13,10 @@ class InstagramDownloaderService:
     comunicação assíncrona com callbacks em tempo real.
     """
 
-    def __init__(self, log_callback: Optional[Callable[[str], None]] = None) -> None:
+    def __init__(self, log_callback: Callable[[str], None] | None = None) -> None:
         self.log_callback = log_callback
         self.session_file = os.path.join(os.path.expanduser("~"), ".pytoolbox_insta_session")
-        self.current_user: Optional[str] = None
+        self.current_user: str | None = None
 
         self._init_loader()
         self.load_saved_session()
@@ -44,7 +46,7 @@ class InstagramDownloaderService:
         """Verifica se há uma sessão autenticada ativa."""
         return bool(self.loader.context.is_logged_in)
 
-    def get_logged_user(self) -> Optional[str]:
+    def get_logged_user(self) -> str | None:
         """Retorna o nome do usuário autenticado atual."""
         if self.is_logged_in():
             return self.loader.context.username or self.current_user or "Autenticado"
@@ -77,10 +79,14 @@ class InstagramDownloaderService:
 
         try:
             self._log("[CONTA] Validando cookie de sessão...")
-            self.loader.context._session.cookies.set("sessionid", sessionid, domain=".instagram.com")
+            self.loader.context._session.cookies.set(
+                "sessionid", sessionid, domain=".instagram.com"
+            )
             if "%" in sessionid:
                 user_id = sessionid.split("%", 1)[0]
-                self.loader.context._session.cookies.set("ds_user_id", user_id, domain=".instagram.com")
+                self.loader.context._session.cookies.set(
+                    "ds_user_id", user_id, domain=".instagram.com"
+                )
 
             # Salva o sessionid em arquivo local de forma segura
             with open(self.session_file, "w", encoding="utf-8") as f:
@@ -99,7 +105,7 @@ class InstagramDownloaderService:
             return False
 
         try:
-            with open(self.session_file, "r", encoding="utf-8", errors="ignore") as f:
+            with open(self.session_file, encoding="utf-8", errors="ignore") as f:
                 content = f.read().strip()
 
             if content.startswith("cookie:"):
@@ -129,14 +135,12 @@ class InstagramDownloaderService:
         self._init_loader()
         self.current_user = None
         if os.path.exists(self.session_file):
-            try:
+            with contextlib.suppress(OSError):
                 os.remove(self.session_file)
-            except OSError:
-                pass
         self._log("[CONTA] Sessão desconectada. Operando em modo anônimo.")
 
     @staticmethod
-    def extract_shortcode(url_or_code: str) -> Optional[str]:
+    def extract_shortcode(url_or_code: str) -> str | None:
         """
         Extrai o código identificador da publicação a partir de uma URL ou texto.
 
@@ -216,7 +220,9 @@ class InstagramDownloaderService:
         try:
             self._log(f"[INFO] Consultando perfil: @{username}...")
             profile = instaloader.Profile.from_username(self.loader.context, username)
-            self._log(f"[INFO] Nome: {profile.full_name or 'N/D'} | Seguidores: {profile.followers:,}")
+            self._log(
+                f"[INFO] Nome: {profile.full_name or 'N/D'} | Seguidores: {profile.followers:,}"
+            )
 
             self._log("[TRANSFER] Baixando foto de perfil em alta resolução...")
             self.loader.download_profilepic(profile)
@@ -236,9 +242,7 @@ class InstagramDownloaderService:
             self._log(f"[ERRO] Falha inesperada: {e}")
             return False
 
-    def download_profile_posts(
-        self, username: str, output_folder: str, max_posts: int = 5
-    ) -> bool:
+    def download_profile_posts(self, username: str, output_folder: str, max_posts: int = 5) -> bool:
         """Baixa as publicações mais recentes de um perfil público."""
         username = username.strip().replace("@", "")
         if not username:

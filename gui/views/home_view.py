@@ -1,7 +1,17 @@
 import os
 import sys
+
 import customtkinter as ctk
-from gui.theme import COLORS, FONT_HERO, FONT_TITLE, FONT_SECTION, FONT_BODY, FONT_SMALL, FONT_BODY_BOLD
+
+from gui.theme import (
+    COLORS,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_HERO,
+    FONT_SECTION,
+    FONT_SMALL,
+    FONT_TITLE,
+)
 
 
 class HomeView(ctk.CTkFrame):
@@ -30,10 +40,7 @@ class HomeView(ctk.CTkFrame):
         header_frame.grid(row=0, column=0, padx=32, pady=(28, 16), sticky="ew")
 
         title = ctk.CTkLabel(
-            header_frame,
-            text="Visão Geral",
-            font=FONT_HERO,
-            text_color=COLORS["text_primary"]
+            header_frame, text="Visão Geral", font=FONT_HERO, text_color=COLORS["text_primary"]
         )
         title.pack(anchor="w")
 
@@ -41,7 +48,7 @@ class HomeView(ctk.CTkFrame):
             header_frame,
             text="Selecione um utilitário para iniciar ou configure suas preferências no menu lateral.",
             font=FONT_BODY,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         )
         subtitle.pack(anchor="w", pady=(3, 0))
 
@@ -56,30 +63,24 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         insta_card.grid(row=0, column=0, padx=(0, 10), pady=0, sticky="nsew")
 
         # Badge da Categoria
         badge_frame = ctk.CTkFrame(
-            insta_card,
-            fg_color=COLORS["btn_secondary_bg"],
-            corner_radius=4,
-            height=22
+            insta_card, fg_color=COLORS["btn_secondary_bg"], corner_radius=4, height=22
         )
         badge_frame.pack(anchor="w", padx=20, pady=(20, 10))
         ctk.CTkLabel(
-            badge_frame,
-            text="MÍDIA & SOCIAL",
-            font=FONT_SMALL,
-            text_color=COLORS["text_secondary"]
+            badge_frame, text="MÍDIA & SOCIAL", font=FONT_SMALL, text_color=COLORS["text_secondary"]
         ).pack(padx=8, pady=2)
 
         ctk.CTkLabel(
             insta_card,
             text="Instagram Downloader",
             font=FONT_TITLE,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).pack(anchor="w", padx=20, pady=(0, 6))
 
         ctk.CTkLabel(
@@ -88,7 +89,7 @@ class HomeView(ctk.CTkFrame):
             font=FONT_BODY,
             text_color=COLORS["text_secondary"],
             wraplength=270,
-            justify="left"
+            justify="left",
         ).pack(anchor="w", padx=20, pady=(0, 20))
 
         ctk.CTkButton(
@@ -100,7 +101,7 @@ class HomeView(ctk.CTkFrame):
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
             corner_radius=6,
-            command=lambda: self._navigate("insta")
+            command=lambda: self._navigate("insta"),
         ).pack(anchor="w", padx=20, pady=(0, 20))
 
         # Card 2: Utilitários de PDF
@@ -109,29 +110,20 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         pdf_card.grid(row=0, column=1, padx=(10, 0), pady=0, sticky="nsew")
 
         badge_pdf = ctk.CTkFrame(
-            pdf_card,
-            fg_color=COLORS["btn_secondary_bg"],
-            corner_radius=4,
-            height=22
+            pdf_card, fg_color=COLORS["btn_secondary_bg"], corner_radius=4, height=22
         )
         badge_pdf.pack(anchor="w", padx=20, pady=(20, 10))
         ctk.CTkLabel(
-            badge_pdf,
-            text="DOCUMENTOS",
-            font=FONT_SMALL,
-            text_color=COLORS["text_secondary"]
+            badge_pdf, text="DOCUMENTOS", font=FONT_SMALL, text_color=COLORS["text_secondary"]
         ).pack(padx=8, pady=2)
 
         ctk.CTkLabel(
-            pdf_card,
-            text="Utilitários de PDF",
-            font=FONT_TITLE,
-            text_color=COLORS["text_primary"]
+            pdf_card, text="Utilitários de PDF", font=FONT_TITLE, text_color=COLORS["text_primary"]
         ).pack(anchor="w", padx=20, pady=(0, 6))
 
         ctk.CTkLabel(
@@ -140,7 +132,7 @@ class HomeView(ctk.CTkFrame):
             font=FONT_BODY,
             text_color=COLORS["text_secondary"],
             wraplength=270,
-            justify="left"
+            justify="left",
         ).pack(anchor="w", padx=20, pady=(0, 20))
 
         ctk.CTkButton(
@@ -152,7 +144,7 @@ class HomeView(ctk.CTkFrame):
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
             corner_radius=6,
-            command=lambda: self._navigate("pdf")
+            command=lambda: self._navigate("pdf"),
         ).pack(anchor="w", padx=20, pady=(0, 20))
 
     def _build_system_status(self):
@@ -161,7 +153,7 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         status_card.grid(row=2, column=0, padx=32, pady=(16, 28), sticky="nsew")
         status_card.grid_columnconfigure(0, weight=1)
@@ -170,7 +162,7 @@ class HomeView(ctk.CTkFrame):
             status_card,
             text="Configurações do Ambiente",
             font=FONT_SECTION,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).pack(anchor="w", padx=20, pady=(18, 8))
 
         info_box = ctk.CTkFrame(status_card, fg_color=COLORS["bg_card_secondary"], corner_radius=6)
@@ -182,14 +174,14 @@ class HomeView(ctk.CTkFrame):
             info_box,
             text="Diretório padrão:",
             font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).grid(row=0, column=0, padx=14, pady=(12, 6), sticky="w")
 
         ctk.CTkLabel(
             info_box,
             text=self.default_download_folder,
             font=FONT_BODY,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         ).grid(row=0, column=1, padx=10, pady=(12, 6), sticky="w")
 
         open_dir_btn = ctk.CTkButton(
@@ -202,7 +194,7 @@ class HomeView(ctk.CTkFrame):
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
             corner_radius=4,
-            command=self._open_downloads_folder
+            command=self._open_downloads_folder,
         )
         open_dir_btn.grid(row=0, column=2, padx=14, pady=(12, 6))
 
@@ -211,14 +203,14 @@ class HomeView(ctk.CTkFrame):
             info_box,
             text="Motor de Execução:",
             font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).grid(row=1, column=0, padx=14, pady=(6, 12), sticky="w")
 
         ctk.CTkLabel(
             info_box,
             text="Thread Pool Assíncrono (Processamento desacoplado da interface)",
             font=FONT_BODY,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         ).grid(row=1, column=1, columnspan=2, padx=10, pady=(6, 12), sticky="w")
 
     def _open_downloads_folder(self):
@@ -228,7 +220,10 @@ class HomeView(ctk.CTkFrame):
             os.startfile(self.default_download_folder)
         else:
             import subprocess
-            subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", self.default_download_folder])
+
+            subprocess.run(
+                ["open" if sys.platform == "darwin" else "xdg-open", self.default_download_folder]
+            )
 
     def _navigate(self, view_name: str):
         if self.navigate_callback:

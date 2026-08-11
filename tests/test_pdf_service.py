@@ -1,5 +1,7 @@
 import os
+
 from pypdf import PdfReader
+
 from core.pdf_service import PdfService
 
 

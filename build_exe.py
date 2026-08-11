@@ -28,7 +28,7 @@ def build():
         "customtkinter",
         "--name",
         "PyToolbox",
-        "main.py"
+        "main.py",
     ]
 
     print(f"Executando: {' '.join(cmd)}\n")

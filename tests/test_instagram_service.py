@@ -1,5 +1,7 @@
 import os
+
 import pytest
+
 from core.instagram_service import InstagramDownloaderService
 
 

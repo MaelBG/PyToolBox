@@ -1,12 +1,20 @@
 import os
-import sys
 import threading
 from datetime import datetime
 from tkinter import filedialog, messagebox
+
 import customtkinter as ctk
 
 from core.pdf_service import PdfService
-from gui.theme import COLORS, FONT_HERO, FONT_TITLE, FONT_SECTION, FONT_BODY, FONT_SMALL, FONT_BODY_BOLD, FONT_MONO
+from gui.theme import (
+    COLORS,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_HERO,
+    FONT_MONO,
+    FONT_SECTION,
+    FONT_SMALL,
+)
 
 
 class PdfView(ctk.CTkFrame):
@@ -42,7 +50,7 @@ class PdfView(ctk.CTkFrame):
             header_frame,
             text="Utilitários de PDF",
             font=FONT_HERO,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         title.pack(anchor="w")
 
@@ -50,7 +58,7 @@ class PdfView(ctk.CTkFrame):
             header_frame,
             text="Mescle documentos, extraia intervalos de páginas, proteja com senha ou extraia texto puro.",
             font=FONT_BODY,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         )
         subtitle.pack(anchor="w", pady=(3, 0))
 
@@ -60,7 +68,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         self.main_card.grid(row=1, column=0, padx=32, pady=(0, 14), sticky="ew")
         self.main_card.grid_columnconfigure(0, weight=1)
@@ -71,7 +79,7 @@ class PdfView(ctk.CTkFrame):
             values=["Unir PDFs", "Extrair Páginas", "Proteger com Senha", "Extrair Texto"],
             command=self._on_mode_change,
             font=FONT_BODY,
-            height=32
+            height=32,
         )
         self.mode_segmented.set("Unir PDFs")
         self.mode_segmented.pack(fill="x", padx=20, pady=(18, 14))
@@ -110,7 +118,7 @@ class PdfView(ctk.CTkFrame):
             actions_bar,
             text="Documentos para Unir (na ordem de leitura):",
             font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).grid(row=0, column=0, sticky="w")
 
         add_btn = ctk.CTkButton(
@@ -123,7 +131,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._add_merge_files
+            command=self._add_merge_files,
         )
         add_btn.grid(row=0, column=1, padx=(0, 8))
 
@@ -137,7 +145,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._clear_merge_list
+            command=self._clear_merge_list,
         )
         clear_btn.grid(row=0, column=2)
 
@@ -148,7 +156,7 @@ class PdfView(ctk.CTkFrame):
             corner_radius=6,
             fg_color=COLORS["bg_card_secondary"],
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         self.merge_scroll_frame.pack(fill="x", pady=(0, 12))
         self._refresh_merge_list_ui()
@@ -159,10 +167,7 @@ class PdfView(ctk.CTkFrame):
         dest_bar.grid_columnconfigure(1, weight=1)
 
         ctk.CTkLabel(
-            dest_bar,
-            text="Salvar como:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            dest_bar, text="Salvar como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, padx=(0, 14), sticky="w")
 
         self.merge_dest_entry = ctk.CTkEntry(
@@ -173,7 +178,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Escolha onde salvar o arquivo mesclado (.pdf)",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.merge_dest_entry.grid(row=0, column=1, padx=(0, 8), sticky="ew")
 
@@ -187,7 +192,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_merge_destination
+            command=self._browse_merge_destination,
         )
         dest_btn.grid(row=0, column=2)
 
@@ -201,14 +206,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            command=self._execute_merge
+            command=self._execute_merge,
         )
         self.action_btn.pack(fill="x")
 
     def _add_merge_files(self):
         files = filedialog.askopenfilenames(
-            title="Selecione arquivos PDF para unir",
-            filetypes=[("Arquivos PDF", "*.pdf")]
+            title="Selecione arquivos PDF para unir", filetypes=[("Arquivos PDF", "*.pdf")]
         )
         if files:
             for f in files:
@@ -230,7 +234,7 @@ class PdfView(ctk.CTkFrame):
                 self.merge_scroll_frame,
                 text="Nenhum arquivo adicionado. Clique em '+ Adicionar PDFs'.",
                 font=FONT_BODY,
-                text_color=COLORS["text_muted"]
+                text_color=COLORS["text_muted"],
             ).pack(pady=20)
             return
 
@@ -245,7 +249,7 @@ class PdfView(ctk.CTkFrame):
                 text=f"{idx + 1}.",
                 font=FONT_BODY_BOLD,
                 width=24,
-                text_color=COLORS["text_secondary"]
+                text_color=COLORS["text_secondary"],
             ).grid(row=0, column=0, padx=(4, 6))
 
             # Nome do arquivo
@@ -254,7 +258,7 @@ class PdfView(ctk.CTkFrame):
                 text=os.path.basename(file_path),
                 font=FONT_BODY,
                 anchor="w",
-                text_color=COLORS["text_primary"]
+                text_color=COLORS["text_primary"],
             ).grid(row=0, column=1, sticky="w")
 
             # Botão Subir
@@ -269,7 +273,7 @@ class PdfView(ctk.CTkFrame):
                     fg_color=COLORS["btn_secondary_bg"],
                     hover_color=COLORS["btn_secondary_hover"],
                     text_color=COLORS["btn_secondary_text"],
-                    command=lambda i=idx: self._move_file(i, -1)
+                    command=lambda i=idx: self._move_file(i, -1),
                 )
                 up_btn.grid(row=0, column=2, padx=2)
 
@@ -285,7 +289,7 @@ class PdfView(ctk.CTkFrame):
                     fg_color=COLORS["btn_secondary_bg"],
                     hover_color=COLORS["btn_secondary_hover"],
                     text_color=COLORS["btn_secondary_text"],
-                    command=lambda i=idx: self._move_file(i, 1)
+                    command=lambda i=idx: self._move_file(i, 1),
                 )
                 down_btn.grid(row=0, column=3, padx=2)
 
@@ -300,14 +304,17 @@ class PdfView(ctk.CTkFrame):
                 fg_color=COLORS["btn_secondary_bg"],
                 hover_color=COLORS["error"][0],
                 text_color=COLORS["btn_secondary_text"],
-                command=lambda i=idx: self._remove_file(i)
+                command=lambda i=idx: self._remove_file(i),
             )
             del_btn.grid(row=0, column=4, padx=(2, 6))
 
     def _move_file(self, index: int, offset: int):
         target = index + offset
         if 0 <= target < len(self.merge_files):
-            self.merge_files[index], self.merge_files[target] = self.merge_files[target], self.merge_files[index]
+            self.merge_files[index], self.merge_files[target] = (
+                self.merge_files[target],
+                self.merge_files[index],
+            )
             self._refresh_merge_list_ui()
 
     def _remove_file(self, index: int):
@@ -319,7 +326,7 @@ class PdfView(ctk.CTkFrame):
         output = filedialog.asksaveasfilename(
             title="Salvar PDF Unificado Como",
             defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            filetypes=[("Arquivo PDF", "*.pdf")],
         )
         if output:
             self.merge_dest_entry.delete(0, "end")
@@ -327,7 +334,9 @@ class PdfView(ctk.CTkFrame):
 
     def _execute_merge(self):
         if len(self.merge_files) < 2:
-            messagebox.showwarning("Seleção Insuficiente", "Selecione ao menos 2 arquivos PDF para unir.")
+            messagebox.showwarning(
+                "Seleção Insuficiente", "Selecione ao menos 2 arquivos PDF para unir."
+            )
             return
 
         dest = self.merge_dest_entry.get().strip()
@@ -335,7 +344,9 @@ class PdfView(ctk.CTkFrame):
             messagebox.showwarning("Destino Obrigatório", "Por favor, defina o arquivo de destino.")
             return
 
-        self._run_async_task("União de PDFs", lambda: self.service.merge_pdfs(self.merge_files, dest))
+        self._run_async_task(
+            "União de PDFs", lambda: self.service.merge_pdfs(self.merge_files, dest)
+        )
 
     # --- MODO 2: EXTRAIR PÁGINAS ---
     def _render_extract_mode(self):
@@ -345,10 +356,7 @@ class PdfView(ctk.CTkFrame):
 
         # 1. Arquivo de Origem
         ctk.CTkLabel(
-            grid,
-            text="Arquivo de Origem:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
 
         self.extract_src_entry = ctk.CTkEntry(
@@ -359,7 +367,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.extract_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
 
@@ -373,7 +381,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_extract_source
+            command=self._browse_extract_source,
         )
         src_btn.grid(row=0, column=2, pady=(0, 10))
 
@@ -382,16 +390,13 @@ class PdfView(ctk.CTkFrame):
             grid,
             text="Selecione um arquivo PDF para analisar o número de páginas.",
             font=FONT_SMALL,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         )
         self.extract_info_label.grid(row=1, column=1, columnspan=2, pady=(0, 12), sticky="w")
 
         # 2. Intervalo de Páginas
         ctk.CTkLabel(
-            grid,
-            text="Páginas a Extrair:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Páginas a Extrair:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=2, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
 
         self.extract_range_entry = ctk.CTkEntry(
@@ -402,16 +407,13 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Ex: 1-3, 5, 8-10",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.extract_range_entry.grid(row=2, column=1, columnspan=2, pady=(0, 10), sticky="ew")
 
         # 3. Arquivo de Destino
         ctk.CTkLabel(
-            grid,
-            text="Salvar Como:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Salvar Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=3, column=0, padx=(0, 14), sticky="w")
 
         self.extract_dest_entry = ctk.CTkEntry(
@@ -422,7 +424,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Defina o nome do arquivo final (.pdf)",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.extract_dest_entry.grid(row=3, column=1, padx=(0, 8), sticky="ew")
 
@@ -436,7 +438,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_extract_destination
+            command=self._browse_extract_destination,
         )
         dest_btn.grid(row=3, column=2)
 
@@ -450,14 +452,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            command=self._execute_extract
+            command=self._execute_extract,
         )
         self.action_btn.pack(fill="x")
 
     def _browse_extract_source(self):
         file_path = filedialog.askopenfilename(
-            title="Selecione o arquivo PDF de origem",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            title="Selecione o arquivo PDF de origem", filetypes=[("Arquivo PDF", "*.pdf")]
         )
         if file_path:
             self.extract_src_entry.delete(0, "end")
@@ -466,18 +467,20 @@ class PdfView(ctk.CTkFrame):
             # Analisa metadados do PDF
             info = self.service.get_pdf_info(file_path)
             if info["error"]:
-                self.extract_info_label.configure(text=f"Erro ao ler PDF: {info['error']}", text_color=COLORS["error"][0])
+                self.extract_info_label.configure(
+                    text=f"Erro ao ler PDF: {info['error']}", text_color=COLORS["error"][0]
+                )
             else:
                 self.extract_info_label.configure(
                     text=f"Documento carregado: {info['num_pages']} página(s) identificadas.",
-                    text_color=COLORS["text_secondary"]
+                    text_color=COLORS["text_secondary"],
                 )
 
     def _browse_extract_destination(self):
         output = filedialog.asksaveasfilename(
             title="Salvar Páginas Extraídas Como",
             defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            filetypes=[("Arquivo PDF", "*.pdf")],
         )
         if output:
             self.extract_dest_entry.delete(0, "end")
@@ -493,14 +496,18 @@ class PdfView(ctk.CTkFrame):
             return
 
         if not ranges:
-            messagebox.showwarning("Intervalo Obrigatório", "Digite o intervalo de páginas desejado (ex: 1-5).")
+            messagebox.showwarning(
+                "Intervalo Obrigatório", "Digite o intervalo de páginas desejado (ex: 1-5)."
+            )
             return
 
         if not dest:
             messagebox.showwarning("Destino Obrigatório", "Defina o caminho do arquivo de destino.")
             return
 
-        self._run_async_task("Extração de Páginas", lambda: self.service.extract_pages(src, ranges, dest))
+        self._run_async_task(
+            "Extração de Páginas", lambda: self.service.extract_pages(src, ranges, dest)
+        )
 
     # --- MODO 3: PROTEGER COM SENHA ---
     def _render_protect_mode(self):
@@ -510,10 +517,7 @@ class PdfView(ctk.CTkFrame):
 
         # 1. Origem
         ctk.CTkLabel(
-            grid,
-            text="Arquivo de Origem:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
 
         self.protect_src_entry = ctk.CTkEntry(
@@ -524,7 +528,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.protect_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
 
@@ -538,16 +542,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_protect_source
+            command=self._browse_protect_source,
         )
         src_btn.grid(row=0, column=2, pady=(0, 10))
 
         # 2. Senha
         ctk.CTkLabel(
-            grid,
-            text="Senha de Proteção:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Senha de Proteção:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=1, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
 
         self.protect_pass_entry = ctk.CTkEntry(
@@ -559,16 +560,13 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Digite a senha para criptografar o documento",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.protect_pass_entry.grid(row=1, column=1, columnspan=2, pady=(0, 10), sticky="ew")
 
         # 3. Destino
         ctk.CTkLabel(
-            grid,
-            text="Salvar Como:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Salvar Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=2, column=0, padx=(0, 14), sticky="w")
 
         self.protect_dest_entry = ctk.CTkEntry(
@@ -579,7 +577,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Nome do arquivo criptografado (.pdf)",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.protect_dest_entry.grid(row=2, column=1, padx=(0, 8), sticky="ew")
 
@@ -593,7 +591,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_protect_destination
+            command=self._browse_protect_destination,
         )
         dest_btn.grid(row=2, column=2)
 
@@ -607,14 +605,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            command=self._execute_protect
+            command=self._execute_protect,
         )
         self.action_btn.pack(fill="x")
 
     def _browse_protect_source(self):
         file_path = filedialog.askopenfilename(
-            title="Selecione o PDF para proteger",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            title="Selecione o PDF para proteger", filetypes=[("Arquivo PDF", "*.pdf")]
         )
         if file_path:
             self.protect_src_entry.delete(0, "end")
@@ -624,7 +621,7 @@ class PdfView(ctk.CTkFrame):
         output = filedialog.asksaveasfilename(
             title="Salvar PDF Protegido Como",
             defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            filetypes=[("Arquivo PDF", "*.pdf")],
         )
         if output:
             self.protect_dest_entry.delete(0, "end")
@@ -640,14 +637,18 @@ class PdfView(ctk.CTkFrame):
             return
 
         if not pwd:
-            messagebox.showwarning("Senha Obrigatória", "Digite uma senha para proteger o documento.")
+            messagebox.showwarning(
+                "Senha Obrigatória", "Digite uma senha para proteger o documento."
+            )
             return
 
         if not dest:
             messagebox.showwarning("Destino Obrigatório", "Defina o caminho do arquivo de destino.")
             return
 
-        self._run_async_task("Criptografia de PDF", lambda: self.service.protect_pdf(src, pwd, dest))
+        self._run_async_task(
+            "Criptografia de PDF", lambda: self.service.protect_pdf(src, pwd, dest)
+        )
 
     # --- MODO 4: EXTRAIR TEXTO ---
     def _render_text_mode(self):
@@ -657,10 +658,7 @@ class PdfView(ctk.CTkFrame):
 
         # 1. Origem
         ctk.CTkLabel(
-            grid,
-            text="Arquivo de Origem:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
 
         self.text_src_entry = ctk.CTkEntry(
@@ -671,7 +669,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.text_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
 
@@ -685,16 +683,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_text_source
+            command=self._browse_text_source,
         )
         src_btn.grid(row=0, column=2, pady=(0, 10))
 
         # 2. Destino (.txt)
         ctk.CTkLabel(
-            grid,
-            text="Salvar Texto Como:",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            grid, text="Salvar Texto Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=1, column=0, padx=(0, 14), sticky="w")
 
         self.text_dest_entry = ctk.CTkEntry(
@@ -705,7 +700,7 @@ class PdfView(ctk.CTkFrame):
             placeholder_text="Arquivo de texto final (.txt)",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.text_dest_entry.grid(row=1, column=1, padx=(0, 8), sticky="ew")
 
@@ -719,7 +714,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_text_destination
+            command=self._browse_text_destination,
         )
         dest_btn.grid(row=1, column=2)
 
@@ -733,14 +728,13 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            command=self._execute_text
+            command=self._execute_text,
         )
         self.action_btn.pack(fill="x")
 
     def _browse_text_source(self):
         file_path = filedialog.askopenfilename(
-            title="Selecione o PDF para extrair texto",
-            filetypes=[("Arquivo PDF", "*.pdf")]
+            title="Selecione o PDF para extrair texto", filetypes=[("Arquivo PDF", "*.pdf")]
         )
         if file_path:
             self.text_src_entry.delete(0, "end")
@@ -750,7 +744,7 @@ class PdfView(ctk.CTkFrame):
         output = filedialog.asksaveasfilename(
             title="Salvar Texto Extraído Como",
             defaultextension=".txt",
-            filetypes=[("Arquivo de Texto", "*.txt")]
+            filetypes=[("Arquivo de Texto", "*.txt")],
         )
         if output:
             self.text_dest_entry.delete(0, "end")
@@ -765,7 +759,9 @@ class PdfView(ctk.CTkFrame):
             return
 
         if not dest:
-            messagebox.showwarning("Destino Obrigatório", "Defina o caminho do arquivo .txt de destino.")
+            messagebox.showwarning(
+                "Destino Obrigatório", "Defina o caminho do arquivo .txt de destino."
+            )
             return
 
         self._run_async_task("Extração de Texto", lambda: self.service.extract_text(src, dest))
@@ -777,7 +773,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         activity_card.grid(row=2, column=0, padx=32, pady=(0, 28), sticky="nsew")
         activity_card.grid_columnconfigure(0, weight=1)
@@ -788,10 +784,7 @@ class PdfView(ctk.CTkFrame):
         header.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            header,
-            text="Log de Operações",
-            font=FONT_SECTION,
-            text_color=COLORS["text_primary"]
+            header, text="Log de Operações", font=FONT_SECTION, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, sticky="w")
 
         clear_btn = ctk.CTkButton(
@@ -804,7 +797,7 @@ class PdfView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._clear_logs
+            command=self._clear_logs,
         )
         clear_btn.grid(row=0, column=1)
 
@@ -816,7 +809,7 @@ class PdfView(ctk.CTkFrame):
             border_color=COLORS["border"],
             fg_color=COLORS["bg_card_secondary"],
             text_color=COLORS["text_primary"],
-            wrap="word"
+            wrap="word",
         )
         self.log_textbox.grid(row=1, column=0, padx=20, pady=(0, 16), sticky="nsew")
         self._append_log("[SISTEMA] Módulo de PDF carregado. Selecione a operação acima.")
@@ -862,7 +855,7 @@ class PdfView(ctk.CTkFrame):
             "Unir PDFs": "Unir Documentos PDF",
             "Extrair Páginas": "Extrair Páginas Selecionadas",
             "Proteger com Senha": "Criptografar e Salvar PDF",
-            "Extrair Texto": "Extrair Conteúdo Textual"
+            "Extrair Texto": "Extrair Conteúdo Textual",
         }
         self.action_btn.configure(state="normal", text=action_names.get(mode, "Executar"))
 

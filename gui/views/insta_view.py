@@ -3,10 +3,20 @@ import sys
 import threading
 from datetime import datetime
 from tkinter import filedialog, messagebox
+
 import customtkinter as ctk
 
 from core.instagram_service import InstagramDownloaderService
-from gui.theme import COLORS, FONT_HERO, FONT_TITLE, FONT_SECTION, FONT_BODY, FONT_SMALL, FONT_BODY_BOLD, FONT_MONO
+from gui.theme import (
+    COLORS,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_HERO,
+    FONT_MONO,
+    FONT_SECTION,
+    FONT_SMALL,
+    FONT_TITLE,
+)
 
 
 class InstagramView(ctk.CTkFrame):
@@ -48,7 +58,7 @@ class InstagramView(ctk.CTkFrame):
             title_box,
             text="Instagram Downloader",
             font=FONT_HERO,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         title.pack(anchor="w")
 
@@ -56,7 +66,7 @@ class InstagramView(ctk.CTkFrame):
             title_box,
             text="Baixe publicações, reels, fotos em alta resolução ou lotes de perfis públicos.",
             font=FONT_BODY,
-            text_color=COLORS["text_secondary"]
+            text_color=COLORS["text_secondary"],
         )
         subtitle.pack(anchor="w", pady=(3, 0))
 
@@ -70,7 +80,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._open_auth_modal
+            command=self._open_auth_modal,
         )
         self.auth_btn.grid(row=0, column=1, sticky="e")
 
@@ -80,13 +90,13 @@ class InstagramView(ctk.CTkFrame):
             self.auth_btn.configure(
                 text=f"Conta: @{logged_user}",
                 fg_color=COLORS["accent"],
-                text_color=COLORS["accent_text"]
+                text_color=COLORS["accent_text"],
             )
         else:
             self.auth_btn.configure(
                 text="Conectar Conta (Opcional)",
                 fg_color=COLORS["btn_secondary_bg"],
-                text_color=COLORS["btn_secondary_text"]
+                text_color=COLORS["btn_secondary_text"],
             )
 
     def _build_form_card(self):
@@ -95,17 +105,14 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         card.grid(row=1, column=0, padx=32, pady=(0, 14), sticky="ew")
         card.grid_columnconfigure(1, weight=1)
 
         # 1. Seletor de Modo
         ctk.CTkLabel(
-            card,
-            text="Modo de Operação",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            card, text="Modo de Operação", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, padx=20, pady=(18, 12), sticky="w")
 
         self.mode_segmented = ctk.CTkSegmentedButton(
@@ -113,17 +120,16 @@ class InstagramView(ctk.CTkFrame):
             values=["Publicação / Reel", "Foto de Perfil", "Múltiplos Posts"],
             command=self._on_mode_change,
             font=FONT_BODY,
-            height=32
+            height=32,
         )
         self.mode_segmented.set("Publicação / Reel")
-        self.mode_segmented.grid(row=0, column=1, columnspan=2, padx=(0, 20), pady=(18, 12), sticky="ew")
+        self.mode_segmented.grid(
+            row=0, column=1, columnspan=2, padx=(0, 20), pady=(18, 12), sticky="ew"
+        )
 
         # 2. Campo de Entrada (URL ou Usuário)
         self.input_label = ctk.CTkLabel(
-            card,
-            text="Link do Post / Reel",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            card, text="Link do Post / Reel", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         )
         self.input_label.grid(row=1, column=0, padx=20, pady=10, sticky="w")
 
@@ -139,7 +145,7 @@ class InstagramView(ctk.CTkFrame):
             corner_radius=6,
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.input_entry.grid(row=0, column=0, padx=(0, 8), sticky="ew")
 
@@ -153,40 +159,25 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._paste_clipboard
+            command=self._paste_clipboard,
         )
         paste_btn.grid(row=0, column=1)
 
         # 3. Slider de quantidade (Apenas no modo "Múltiplos Posts")
         self.limit_label = ctk.CTkLabel(
-            card,
-            text="Quantidade de Posts",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            card, text="Quantidade de Posts", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         )
         self.limit_slider = ctk.CTkSlider(
-            card,
-            from_=1,
-            to=20,
-            number_of_steps=19,
-            command=self._on_slider_change,
-            height=16
+            card, from_=1, to=20, number_of_steps=19, command=self._on_slider_change, height=16
         )
         self.limit_slider.set(5)
         self.limit_val_label = ctk.CTkLabel(
-            card,
-            text="5 posts",
-            font=FONT_BODY,
-            text_color=COLORS["text_secondary"],
-            width=60
+            card, text="5 posts", font=FONT_BODY, text_color=COLORS["text_secondary"], width=60
         )
 
         # 4. Diretório de Destino
         ctk.CTkLabel(
-            card,
-            text="Salvar em",
-            font=FONT_BODY_BOLD,
-            text_color=COLORS["text_primary"]
+            card, text="Salvar em", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
         ).grid(row=3, column=0, padx=20, pady=10, sticky="w")
 
         folder_frame = ctk.CTkFrame(card, fg_color="transparent")
@@ -200,7 +191,7 @@ class InstagramView(ctk.CTkFrame):
             corner_radius=6,
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         )
         self.folder_entry.insert(0, self.default_folder)
         self.folder_entry.grid(row=0, column=0, padx=(0, 8), sticky="ew")
@@ -215,7 +206,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._browse_folder
+            command=self._browse_folder,
         )
         browse_btn.grid(row=0, column=1, padx=(0, 8))
 
@@ -229,7 +220,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._open_target_folder
+            command=self._open_target_folder,
         )
         open_folder_btn.grid(row=0, column=2)
 
@@ -247,7 +238,7 @@ class InstagramView(ctk.CTkFrame):
             height=6,
             corner_radius=3,
             fg_color=COLORS["btn_secondary_bg"],
-            progress_color=COLORS["accent"]
+            progress_color=COLORS["accent"],
         )
         self.progress_bar.grid(row=0, column=0, padx=(0, 20), sticky="ew")
         self.progress_bar.set(0)
@@ -262,7 +253,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["insta_primary"],
             hover_color=COLORS["insta_hover"],
             text_color="#FFFFFF",
-            command=self._start_download_thread
+            command=self._start_download_thread,
         )
         self.download_btn.grid(row=0, column=1)
 
@@ -272,7 +263,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["bg_card"],
             corner_radius=8,
             border_width=1,
-            border_color=COLORS["border"]
+            border_color=COLORS["border"],
         )
         activity_card.grid(row=2, column=0, padx=32, pady=(0, 28), sticky="nsew")
         activity_card.grid_columnconfigure(0, weight=1)
@@ -283,10 +274,7 @@ class InstagramView(ctk.CTkFrame):
         header.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            header,
-            text="Log de Atividades",
-            font=FONT_SECTION,
-            text_color=COLORS["text_primary"]
+            header, text="Log de Atividades", font=FONT_SECTION, text_color=COLORS["text_primary"]
         ).grid(row=0, column=0, sticky="w")
 
         clear_btn = ctk.CTkButton(
@@ -299,7 +287,7 @@ class InstagramView(ctk.CTkFrame):
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
-            command=self._clear_logs
+            command=self._clear_logs,
         )
         clear_btn.grid(row=0, column=1)
 
@@ -311,15 +299,17 @@ class InstagramView(ctk.CTkFrame):
             border_color=COLORS["border"],
             fg_color=COLORS["bg_card_secondary"],
             text_color=COLORS["text_primary"],
-            wrap="word"
+            wrap="word",
         )
         self.log_textbox.grid(row=1, column=0, padx=20, pady=(0, 16), sticky="nsew")
-        
+
         logged_user = self.service.get_logged_user()
         if logged_user:
             self._append_log(f"[SISTEMA] Sessão carregada: Autenticado como @{logged_user}.")
         else:
-            self._append_log("[SISTEMA] Módulo carregado em modo anônimo. Dica: Para evitar bloqueios do Instagram (429), utilize o botão 'Conectar Conta'.")
+            self._append_log(
+                "[SISTEMA] Módulo carregado em modo anônimo. Dica: Para evitar bloqueios do Instagram (429), utilize o botão 'Conectar Conta'."
+            )
 
     def _open_auth_modal(self):
         """Abre modal para configurar login ou cookie de sessão do Instagram."""
@@ -336,7 +326,7 @@ class InstagramView(ctk.CTkFrame):
             container,
             text="Conexão com o Instagram",
             font=FONT_TITLE,
-            text_color=COLORS["text_primary"]
+            text_color=COLORS["text_primary"],
         ).pack(anchor="w", pady=(0, 4))
 
         ctk.CTkLabel(
@@ -345,17 +335,29 @@ class InstagramView(ctk.CTkFrame):
             font=FONT_SMALL,
             text_color=COLORS["text_secondary"],
             wraplength=420,
-            justify="left"
+            justify="left",
         ).pack(anchor="w", pady=(0, 14))
 
         # Campo Usuário
-        ctk.CTkLabel(container, text="Usuário:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]).pack(anchor="w")
-        user_entry = ctk.CTkEntry(container, height=32, font=FONT_BODY, placeholder_text="Seu @usuario")
+        ctk.CTkLabel(
+            container, text="Usuário:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
+        ).pack(anchor="w")
+        user_entry = ctk.CTkEntry(
+            container, height=32, font=FONT_BODY, placeholder_text="Seu @usuario"
+        )
         user_entry.pack(fill="x", pady=(2, 10))
 
         # Campo Senha
-        ctk.CTkLabel(container, text="Senha:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]).pack(anchor="w")
-        pass_entry = ctk.CTkEntry(container, height=32, font=FONT_BODY, show="•", placeholder_text="Sua senha do Instagram")
+        ctk.CTkLabel(
+            container, text="Senha:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
+        ).pack(anchor="w")
+        pass_entry = ctk.CTkEntry(
+            container,
+            height=32,
+            font=FONT_BODY,
+            show="•",
+            placeholder_text="Sua senha do Instagram",
+        )
         pass_entry.pack(fill="x", pady=(2, 10))
 
         # Divisor
@@ -374,9 +376,9 @@ class InstagramView(ctk.CTkFrame):
 
             modal.destroy()
             self._append_log(f"[CONTA] Tentando autenticar @{u}...")
-            
+
             def _task():
-                res = self.service.login_with_credentials(u, p)
+                self.service.login_with_credentials(u, p)
                 self.after(0, self._update_auth_status_ui)
 
             threading.Thread(target=_task, daemon=True).start()
@@ -393,7 +395,7 @@ class InstagramView(ctk.CTkFrame):
             height=34,
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
-            command=_do_login
+            command=_do_login,
         )
         login_btn.pack(side="left", expand=True, fill="x", padx=(0, 6))
 
@@ -405,7 +407,7 @@ class InstagramView(ctk.CTkFrame):
                 height=34,
                 fg_color=COLORS["error"][0],
                 hover_color=COLORS["error"][1],
-                command=_do_logout
+                command=_do_logout,
             )
             logout_btn.pack(side="right", padx=(6, 0))
 
@@ -459,6 +461,7 @@ class InstagramView(ctk.CTkFrame):
             os.startfile(folder)
         else:
             import subprocess
+
             subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", folder])
 
     def _append_log(self, text: str):
@@ -478,8 +481,7 @@ class InstagramView(ctk.CTkFrame):
         self.is_downloading = is_running
         state = "disabled" if is_running else "normal"
         self.download_btn.configure(
-            state=state,
-            text="Processando..." if is_running else "Iniciar Download"
+            state=state, text="Processando..." if is_running else "Iniciar Download"
         )
         self.input_entry.configure(state=state)
         self.mode_segmented.configure(state=state)
@@ -498,7 +500,9 @@ class InstagramView(ctk.CTkFrame):
         output_folder = self.folder_entry.get().strip()
 
         if not target_input:
-            messagebox.showwarning("Campo Obrigatório", "Por favor, preencha o link ou nome de usuário.")
+            messagebox.showwarning(
+                "Campo Obrigatório", "Por favor, preencha o link ou nome de usuário."
+            )
             return
 
         if not output_folder:
@@ -514,7 +518,7 @@ class InstagramView(ctk.CTkFrame):
         thread = threading.Thread(
             target=self._run_download_task,
             args=(mode, target_input, output_folder, max_posts),
-            daemon=True
+            daemon=True,
         )
         thread.start()
 
@@ -526,7 +530,9 @@ class InstagramView(ctk.CTkFrame):
             elif mode == "Foto de Perfil":
                 success = self.service.download_profile_pic(target_input, output_folder)
             elif mode == "Múltiplos Posts":
-                success = self.service.download_profile_posts(target_input, output_folder, max_posts)
+                success = self.service.download_profile_posts(
+                    target_input, output_folder, max_posts
+                )
         except Exception as e:
             self._append_log(f"[ERRO CRÍTICO] {e}")
             success = False

@@ -1,5 +1,6 @@
 import os
-from typing import Callable, List, Optional
+from collections.abc import Callable
+
 from pypdf import PdfReader, PdfWriter
 
 
@@ -13,7 +14,7 @@ class PdfService:
     - Extração de Texto
     """
 
-    def __init__(self, log_callback: Optional[Callable[[str], None]] = None) -> None:
+    def __init__(self, log_callback: Callable[[str], None] | None = None) -> None:
         self.log_callback = log_callback
 
     def _log(self, message: str) -> None:
@@ -55,7 +56,7 @@ class PdfService:
                 "error": str(e),
             }
 
-    def merge_pdfs(self, pdf_paths: List[str], output_path: str) -> bool:
+    def merge_pdfs(self, pdf_paths: list[str], output_path: str) -> bool:
         """
         Mescla uma lista ordenada de PDFs em um único arquivo.
 
@@ -82,7 +83,9 @@ class PdfService:
                 if not os.path.exists(path):
                     self._log(f"[ERRO] Arquivo não encontrado: {path}")
                     return False
-                self._log(f"[PROCESSANDO] ({idx}/{len(pdf_paths)}) Anexando: {os.path.basename(path)}")
+                self._log(
+                    f"[PROCESSANDO] ({idx}/{len(pdf_paths)}) Anexando: {os.path.basename(path)}"
+                )
                 writer.append(path)
 
             out_dir = os.path.dirname(os.path.abspath(output_path))
@@ -101,7 +104,7 @@ class PdfService:
             return False
 
     @staticmethod
-    def _parse_page_ranges(range_str: str, total_pages: int) -> List[int]:
+    def _parse_page_ranges(range_str: str, total_pages: int) -> list[int]:
         """
         Converte strings de intervalos como '1-3, 5, 8-10' em lista de índices 0-indexed.
 
@@ -137,7 +140,7 @@ class PdfService:
                 # Ignora tokens inválidos não numéricos
                 continue
 
-        return sorted(list(selected_pages))
+        return sorted(selected_pages)
 
     def extract_pages(self, pdf_path: str, page_ranges: str, output_path: str) -> bool:
         """
@@ -169,10 +172,14 @@ class PdfService:
             pages_to_extract = self._parse_page_ranges(page_ranges, total_pages)
 
             if not pages_to_extract:
-                self._log(f"[ERRO] Nenhuma página válida no intervalo '{page_ranges}' (Total: {total_pages} páginas).")
+                self._log(
+                    f"[ERRO] Nenhuma página válida no intervalo '{page_ranges}' (Total: {total_pages} páginas)."
+                )
                 return False
 
-            self._log(f"[INFO] Documento com {total_pages} páginas. Extraindo páginas: {[p+1 for p in pages_to_extract]}...")
+            self._log(
+                f"[INFO] Documento com {total_pages} páginas. Extraindo páginas: {[p + 1 for p in pages_to_extract]}..."
+            )
             writer = PdfWriter()
 
             for page_num in pages_to_extract:
@@ -186,7 +193,9 @@ class PdfService:
                 writer.write(f_out)
             writer.close()
 
-            self._log(f"[CONCLUÍDO] {len(pages_to_extract)} página(s) extraída(s) com sucesso em:\n  -> {output_path}")
+            self._log(
+                f"[CONCLUÍDO] {len(pages_to_extract)} página(s) extraída(s) com sucesso em:\n  -> {output_path}"
+            )
             return True
 
         except Exception as e:
@@ -325,7 +334,9 @@ class PdfService:
             with open(output_txt_path, "w", encoding="utf-8") as f_out:
                 f_out.write(full_text)
 
-            self._log(f"[CONCLUÍDO] Texto extraído com sucesso ({len(full_text)} caracteres):\n  -> {output_txt_path}")
+            self._log(
+                f"[CONCLUÍDO] Texto extraído com sucesso ({len(full_text)} caracteres):\n  -> {output_txt_path}"
+            )
             return True
 
         except Exception as e:
