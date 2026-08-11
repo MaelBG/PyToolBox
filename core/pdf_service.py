@@ -378,6 +378,7 @@ class PdfService:
         self._log(f"[INÍCIO] Iniciando busca no modo '{mode}' (~{total_count} combinações)...")
 
         start_time = time.time()
+        last_ui_update = 0.0
         tested = 0
         found_password = None
 
@@ -388,6 +389,10 @@ class PdfService:
                     return False, None
 
                 tested += 1
+
+                # Libera o GIL periodicamente para que a interface gráfica (Tkinter) não congele
+                if tested % 40 == 0:
+                    time.sleep(0.001)
 
                 # Testa a senha atual
                 try:
@@ -400,8 +405,10 @@ class PdfService:
                     with contextlib.suppress(Exception):
                         reader = PdfReader(pdf_path)
 
-                if tested % 500 == 0 or tested == 1:
-                    elapsed = max(0.1, time.time() - start_time)
+                now = time.time()
+                if now - last_ui_update >= 0.25 or tested == 1:
+                    last_ui_update = now
+                    elapsed = max(0.1, now - start_time)
                     speed = tested / elapsed
                     if progress_callback:
                         progress_callback(
