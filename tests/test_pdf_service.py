@@ -183,6 +183,21 @@ class TestPdfService:
         assert items[1]["page_num"] == 3
         assert items[2]["page_num"] == 4
 
+    def test_render_document_preview_with_rotation(self, sample_pdf):
+        service = PdfService()
+        items = service.render_document_preview(sample_pdf, max_pages=3, rotation=90)
+        assert len(items) == 3
+        assert items[0]["image"] is not None
+
+    def test_render_remove_pages_preview(self, sample_pdf):
+        service = PdfService()
+        items = service.render_remove_pages_preview(sample_pdf, pages_to_remove="2, 4")
+        # 5 pages total - 2 removed = 3 pages (pages 1, 3, 5)
+        assert len(items) == 3
+        assert items[0]["page_num"] == 1
+        assert items[1]["page_num"] == 3
+        assert items[2]["page_num"] == 5
+
     def test_rotate_pages(self, sample_pdf, temp_dir):
         service = PdfService()
         out_path = os.path.join(temp_dir, "rotated.pdf")

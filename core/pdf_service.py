@@ -713,6 +713,93 @@ class PdfService:
 
         return preview_items
 
+    def render_document_preview(
+        self,
+        pdf_path: str,
+        max_pages: int = 8,
+        target_height: int = 120,
+        rotation: int = 0,
+    ) -> list[dict[str, Any]]:
+        """
+        Renderiza miniaturas das páginas do documento com suporte a rotação visual dinâmica.
+        """
+        preview_items: list[dict[str, Any]] = []
+        if not os.path.exists(pdf_path):
+            return preview_items
+
+        try:
+            import pypdfium2 as pdfium
+        except ImportError:
+            return preview_items
+
+        try:
+            doc = pdfium.PdfDocument(pdf_path)
+            total = len(doc)
+            pages_to_render = min(total, max_pages)
+
+            for p_idx in range(pages_to_render):
+                page = doc[p_idx]
+                scale = target_height / max(1, page.get_height())
+                bitmap = page.render(scale=scale, rotation=rotation)
+                pil_img = bitmap.to_pil()
+                preview_items.append(
+                    {
+                        "doc_name": os.path.basename(pdf_path),
+                        "page_num": p_idx + 1,
+                        "image": pil_img,
+                    }
+                )
+            doc.close()
+        except Exception:
+            pass
+
+        return preview_items
+
+    def render_remove_pages_preview(
+        self,
+        pdf_path: str,
+        pages_to_remove: str,
+        max_pages: int = 8,
+        target_height: int = 120,
+    ) -> list[dict[str, Any]]:
+        """
+        Renderiza as páginas restantes que continuarão no documento após a remoção.
+        """
+        preview_items: list[dict[str, Any]] = []
+        if not os.path.exists(pdf_path):
+            return preview_items
+
+        try:
+            import pypdfium2 as pdfium
+        except ImportError:
+            return preview_items
+
+        try:
+            info = self.get_pdf_info(pdf_path)
+            total = info["num_pages"]
+            to_delete = set(self._parse_page_ranges(pages_to_remove, total))
+
+            doc = pdfium.PdfDocument(pdf_path)
+            rendered = 0
+            for p_idx in range(total):
+                if p_idx not in to_delete and rendered < max_pages:
+                    page = doc[p_idx]
+                    scale = target_height / max(1, page.get_height())
+                    pil_img = page.render(scale=scale).to_pil()
+                    preview_items.append(
+                        {
+                            "doc_name": os.path.basename(pdf_path),
+                            "page_num": p_idx + 1,
+                            "image": pil_img,
+                        }
+                    )
+                    rendered += 1
+            doc.close()
+        except Exception:
+            pass
+
+        return preview_items
+
     def rotate_pages(
         self,
         pdf_path: str,

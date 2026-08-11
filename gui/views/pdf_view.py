@@ -22,7 +22,8 @@ from gui.theme import (
 
 class PdfView(ctk.CTkFrame):
     """
-    Interface avançada de utilitários de PDF organizada por categorias:
+    Interface avançada de utilitários de PDF organizada por categorias
+    com Prévia Visual em Tempo Real em TODAS as ferramentas:
     1. 📂 ORGANIZAR PDF (Unir, Dividir, Remover Páginas, Extrair, Girar)
     2. ⚡ OTIMIZAR & CONVERTER (Comprimir, PDF para Imagens, Extrair Texto)
     3. ✍️ EDITAR & MARCAS (Marca d'Água, Numeração de Páginas)
@@ -107,7 +108,7 @@ class PdfView(ctk.CTkFrame):
         self.main_card.grid(row=1, column=0, padx=32, pady=(0, 10), sticky="ew")
         self.main_card.grid_columnconfigure(0, weight=1)
 
-        # 1. Seletor de Categoria Superior (Categorias no estilo iLovePDF)
+        # 1. Seletor de Categoria Superior
         category_bar = ctk.CTkFrame(self.main_card, fg_color="transparent")
         category_bar.pack(fill="x", padx=16, pady=(14, 6))
 
@@ -267,7 +268,7 @@ class PdfView(ctk.CTkFrame):
         return os.path.abspath(os.path.join(folder, filename))
 
     # ==========================================
-    # PRÉVIA VISUAL EM TEMPO REAL
+    # PRÉVIA VISUAL EM TEMPO REAL UNIVERSAL
     # ==========================================
     def _create_preview_panel(self, parent, title: str = "Prévia Visual"):
         preview_container = ctk.CTkFrame(
@@ -350,6 +351,45 @@ class PdfView(ctk.CTkFrame):
                 font=FONT_SMALL,
                 text_color=COLORS["text_secondary"],
             ).pack(padx=4, pady=(0, 4))
+
+    def _update_document_preview_async(
+        self,
+        pdf_path: str,
+        strip_widget: ctk.CTkScrollableFrame,
+        summary_widget: ctk.CTkLabel,
+        rotation: int = 0,
+        custom_render_fn=None,
+    ):
+        """Atualiza a prévia visual de qualquer ferramenta em thread de fundo sem travar o app."""
+        if not pdf_path or not os.path.exists(pdf_path):
+            return
+
+        def _bg():
+            if custom_render_fn:
+                items = custom_render_fn()
+            else:
+                items = self.service.render_document_preview(
+                    pdf_path, max_pages=8, rotation=rotation
+                )
+
+            info = self.service.get_pdf_info(pdf_path)
+            total = info["num_pages"]
+            summary = (
+                f"{len(items)} página(s) exibida(s) de {total}"
+                if total
+                else f"{len(items)} página(s)"
+            )
+
+            def _ui():
+                if strip_widget and strip_widget.winfo_exists():
+                    self._render_thumbnails_in_strip(strip_widget, items)
+                if summary_widget and summary_widget.winfo_exists():
+                    summary_widget.configure(text=summary)
+
+            with contextlib.suppress(Exception):
+                self.after(0, _ui)
+
+        threading.Thread(target=_bg, daemon=True).start()
 
     # ==========================================
     # 1. ORGANIZAR PDF
@@ -622,15 +662,11 @@ class PdfView(ctk.CTkFrame):
             command=self._browse_split_source,
         ).grid(row=0, column=2, pady=(0, 6))
 
-        self.split_info_label = ctk.CTkLabel(
-            grid,
-            text="💡 Salva cada página do documento como um arquivo PDF individual.",
-            font=FONT_SMALL,
-            text_color=COLORS["accent"],
+        # Painel de Prévia Visual
+        _, self.split_preview_strip, self.split_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia das Páginas que Serão Separadas"
         )
-        self.split_info_label.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="w")
 
-        # Destino
         dest_row = grid.grid_size()[1]
         ctk.CTkLabel(
             grid,
@@ -693,10 +729,8 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.split_src_entry.delete(0, "end")
             self.split_src_entry.insert(0, os.path.abspath(file_path))
-            info = self.service.get_pdf_info(file_path)
-            self.split_info_label.configure(
-                text=f"Documento carregado: {info['num_pages']} página(s) serão geradas como arquivos separados.",
-                text_color=COLORS["text_secondary"],
+            self._update_document_preview_async(
+                file_path, self.split_preview_strip, self.split_preview_summary
             )
 
     def _execute_split(self):
@@ -758,6 +792,12 @@ class PdfView(ctk.CTkFrame):
             text_color=COLORS["text_primary"],
         )
         self.rem_range_entry.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="ew")
+        self.rem_range_entry.bind("<KeyRelease>", lambda e: self._update_remove_preview_async())
+
+        # Prévia das páginas que permanecerão
+        _, self.rem_preview_strip, self.rem_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia das Páginas Restantes (Após Remoção)"
+        )
 
         self.rem_folder_entry, self.rem_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_sem_paginas.pdf"
@@ -776,6 +816,19 @@ class PdfView(ctk.CTkFrame):
         )
         self.action_btn.pack(fill="x")
 
+    def _update_remove_preview_async(self):
+        src = self.rem_src_entry.get().strip() if hasattr(self, "rem_src_entry") else ""
+        ranges = self.rem_range_entry.get().strip() if hasattr(self, "rem_range_entry") else ""
+        if not src or not os.path.exists(src):
+            return
+
+        self._update_document_preview_async(
+            src,
+            self.rem_preview_strip,
+            self.rem_preview_summary,
+            custom_render_fn=lambda: self.service.render_remove_pages_preview(src, ranges),
+        )
+
     def _browse_remove_pages_source(self):
         f = filedialog.askopenfilename(
             title="Selecione o PDF", filetypes=[("Arquivo PDF", "*.pdf")]
@@ -784,6 +837,7 @@ class PdfView(ctk.CTkFrame):
             self.rem_src_entry.delete(0, "end")
             self.rem_src_entry.insert(0, os.path.abspath(f))
             self._update_filename_from_source(self.rem_filename_entry, f, "editado", ".pdf")
+            self._update_remove_preview_async()
 
     def _execute_remove_pages(self):
         src = self.rem_src_entry.get().strip()
@@ -1007,6 +1061,7 @@ class PdfView(ctk.CTkFrame):
         self.rot_angle_segmented = ctk.CTkSegmentedButton(
             grid,
             values=["90° (Direita)", "180° (Invertido)", "270° (Esquerda)"],
+            command=lambda v: self._update_rotate_preview_async(),
             font=FONT_BODY,
             height=30,
         )
@@ -1032,6 +1087,11 @@ class PdfView(ctk.CTkFrame):
         )
         self.rot_range_entry.grid(row=2, column=1, columnspan=2, pady=(0, 6), sticky="ew")
 
+        # Prévia com rotação em tempo real!
+        _, self.rot_preview_strip, self.rot_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia com Rotação em Tempo Real"
+        )
+
         self.rot_folder_entry, self.rot_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_girado.pdf"
         )
@@ -1049,6 +1109,23 @@ class PdfView(ctk.CTkFrame):
         )
         self.action_btn.pack(fill="x")
 
+    def _get_current_rotation_angle(self) -> int:
+        choice = self.rot_angle_segmented.get() if hasattr(self, "rot_angle_segmented") else "90"
+        if "180" in choice:
+            return 180
+        if "270" in choice:
+            return 270
+        return 90
+
+    def _update_rotate_preview_async(self):
+        src = self.rot_src_entry.get().strip() if hasattr(self, "rot_src_entry") else ""
+        if not src or not os.path.exists(src):
+            return
+        angle = self._get_current_rotation_angle()
+        self._update_document_preview_async(
+            src, self.rot_preview_strip, self.rot_preview_summary, rotation=angle
+        )
+
     def _browse_rotate_source(self):
         f = filedialog.askopenfilename(
             title="Selecione o PDF", filetypes=[("Arquivo PDF", "*.pdf")]
@@ -1057,6 +1134,7 @@ class PdfView(ctk.CTkFrame):
             self.rot_src_entry.delete(0, "end")
             self.rot_src_entry.insert(0, os.path.abspath(f))
             self._update_filename_from_source(self.rot_filename_entry, f, "girado", ".pdf")
+            self._update_rotate_preview_async()
 
     def _execute_rotate(self):
         src = self.rot_src_entry.get().strip()
@@ -1064,13 +1142,7 @@ class PdfView(ctk.CTkFrame):
             messagebox.showwarning("Arquivo Inválido", "Selecione um arquivo PDF válido.")
             return
 
-        choice = self.rot_angle_segmented.get()
-        angle = 90
-        if "180" in choice:
-            angle = 180
-        elif "270" in choice:
-            angle = 270
-
+        angle = self._get_current_rotation_angle()
         ranges = self.rot_range_entry.get().strip()
         dest = self._resolve_output_filepath(self.rot_folder_entry, self.rot_filename_entry)
         self._run_async_task(
@@ -1123,6 +1195,10 @@ class PdfView(ctk.CTkFrame):
         )
         self.comp_info_label.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="w")
 
+        _, self.comp_preview_strip, self.comp_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia do Documento a Comprimir"
+        )
+
         self.comp_folder_entry, self.comp_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_comprimido.pdf"
         )
@@ -1153,6 +1229,9 @@ class PdfView(ctk.CTkFrame):
                 text_color=COLORS["text_secondary"],
             )
             self._update_filename_from_source(self.comp_filename_entry, f, "comprimido", ".pdf")
+            self._update_document_preview_async(
+                f, self.comp_preview_strip, self.comp_preview_summary
+            )
 
     def _execute_compress(self):
         src = self.comp_src_entry.get().strip()
@@ -1211,7 +1290,10 @@ class PdfView(ctk.CTkFrame):
         self.pdf_img_fmt_segmented.set("PNG (Alta Qualidade)")
         self.pdf_img_fmt_segmented.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="ew")
 
-        # Destino
+        _, self.pdf_img_preview_strip, self.pdf_img_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia das Páginas a Converter em Imagens"
+        )
+
         dest_row = grid.grid_size()[1]
         ctk.CTkLabel(
             grid,
@@ -1274,6 +1356,9 @@ class PdfView(ctk.CTkFrame):
         if f:
             self.pdf_img_src_entry.delete(0, "end")
             self.pdf_img_src_entry.insert(0, os.path.abspath(f))
+            self._update_document_preview_async(
+                f, self.pdf_img_preview_strip, self.pdf_img_preview_summary
+            )
 
     def _execute_pdf_to_images(self):
         src = self.pdf_img_src_entry.get().strip()
@@ -1326,6 +1411,10 @@ class PdfView(ctk.CTkFrame):
             command=self._browse_text_source,
         ).grid(row=0, column=2, pady=(0, 6))
 
+        _, self.text_preview_strip, self.text_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia do Documento a Extrair Texto"
+        )
+
         self.text_folder_entry, self.text_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_texto.txt", label_prefix="Texto"
         )
@@ -1351,6 +1440,9 @@ class PdfView(ctk.CTkFrame):
             self.text_src_entry.delete(0, "end")
             self.text_src_entry.insert(0, os.path.abspath(file_path))
             self._update_filename_from_source(self.text_filename_entry, file_path, "texto", ".txt")
+            self._update_document_preview_async(
+                file_path, self.text_preview_strip, self.text_preview_summary
+            )
 
     def _execute_text(self):
         src = self.text_src_entry.get().strip()
@@ -1418,6 +1510,10 @@ class PdfView(ctk.CTkFrame):
         self.wm_text_entry.insert(0, "CONFIDENCIAL")
         self.wm_text_entry.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="ew")
 
+        _, self.wm_preview_strip, self.wm_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia das Páginas que Receberão a Marca d'Água"
+        )
+
         self.wm_folder_entry, self.wm_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_marcadagua.pdf"
         )
@@ -1443,6 +1539,7 @@ class PdfView(ctk.CTkFrame):
             self.wm_src_entry.delete(0, "end")
             self.wm_src_entry.insert(0, os.path.abspath(f))
             self._update_filename_from_source(self.wm_filename_entry, f, "marcadagua", ".pdf")
+            self._update_document_preview_async(f, self.wm_preview_strip, self.wm_preview_summary)
 
     def _execute_watermark(self):
         src = self.wm_src_entry.get().strip()
@@ -1507,6 +1604,10 @@ class PdfView(ctk.CTkFrame):
         self.num_pos_segmented.set("Inferior Centro")
         self.num_pos_segmented.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="ew")
 
+        _, self.num_preview_strip, self.num_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia das Páginas que Receberão Numeração"
+        )
+
         self.num_folder_entry, self.num_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_numerado.pdf"
         )
@@ -1532,6 +1633,7 @@ class PdfView(ctk.CTkFrame):
             self.num_src_entry.delete(0, "end")
             self.num_src_entry.insert(0, os.path.abspath(f))
             self._update_filename_from_source(self.num_filename_entry, f, "numerado", ".pdf")
+            self._update_document_preview_async(f, self.num_preview_strip, self.num_preview_summary)
 
     def _execute_page_numbers(self):
         src = self.num_src_entry.get().strip()
@@ -1601,6 +1703,10 @@ class PdfView(ctk.CTkFrame):
         )
         hint_label.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="w")
 
+        _, self.restr_preview_strip, self.restr_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia do Documento Protegido por Restrições"
+        )
+
         self.restr_folder_entry, self.restr_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_liberado.pdf"
         )
@@ -1627,6 +1733,9 @@ class PdfView(ctk.CTkFrame):
             self.restr_src_entry.insert(0, os.path.abspath(file_path))
             self._update_filename_from_source(
                 self.restr_filename_entry, file_path, "liberado", ".pdf"
+            )
+            self._update_document_preview_async(
+                file_path, self.restr_preview_strip, self.restr_preview_summary
             )
 
     def _execute_remove_restrictions(self):
@@ -2017,6 +2126,10 @@ class PdfView(ctk.CTkFrame):
         )
         self.protect_pass_entry.grid(row=1, column=1, columnspan=2, pady=(0, 6), sticky="ew")
 
+        _, self.protect_preview_strip, self.protect_preview_summary = self._create_preview_panel(
+            self.form_container, title="Prévia do Documento a Proteger"
+        )
+
         self.protect_folder_entry, self.protect_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_protegido.pdf"
         )
@@ -2043,6 +2156,9 @@ class PdfView(ctk.CTkFrame):
             self.protect_src_entry.insert(0, os.path.abspath(file_path))
             self._update_filename_from_source(
                 self.protect_filename_entry, file_path, "protegido", ".pdf"
+            )
+            self._update_document_preview_async(
+                file_path, self.protect_preview_strip, self.protect_preview_summary
             )
 
     def _execute_protect(self):
