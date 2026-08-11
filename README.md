@@ -1,6 +1,6 @@
 # PyToolbox — Desktop Utility Suite
 
-Aplicativo desktop profissional desenvolvido em **Python** e **CustomTkinter**, focado em automação de tarefas diárias, manipulação avançada de documentos PDF (**pypdf**), extração de mídias (**Instaloader**) e geração de executáveis portáteis para Windows (**PyInstaller**).
+Aplicativo desktop profissional desenvolvido em **Python** e **CustomTkinter**, focado em automação de tarefas diárias, manipulação avançada de documentos PDF (**pypdf**), conversão e otimização de imagens (**Pillow**), extração de mídias (**Instaloader**) e geração de executáveis portáteis para Windows (**PyInstaller**).
 
 ---
 
@@ -15,11 +15,12 @@ ProjetoPython/
 │   └── skills/                       # 29 skills de engenharia de software e boas práticas
 │
 ├── .github/workflows/                # Integração Contínua (CI)
-│   └── ci.yml                        # Pipeline de testes e linting multiplataforma
+│   └── ci.yml                        # Pipeline de testes, linting e segurança multiplataforma
 │
 ├── core/                             # Serviços e regras de negócio (desacoplados de GUI)
 │   ├── __init__.py
-│   ├── instagram_service.py          # Integração resiliente com o Instaloader
+│   ├── image_service.py              # Conversão, compressão, redimensionamento e Imagens ➔ PDF
+│   ├── instagram_service.py          # Integração resiliente e segura com o Instaloader
 │   └── pdf_service.py                # Merge, extração, criptografia e desbloqueio de PDFs
 │
 ├── gui/                              # Camada de Apresentação (Interface do Usuário)
@@ -29,14 +30,17 @@ ProjetoPython/
 │   └── views/                        # Telas e módulos do sistema
 │       ├── __init__.py
 │       ├── home_view.py              # Painel geral com atalhos e status do ambiente
+│       ├── image_view.py             # Módulo Image Studio & Otimizador
 │       ├── insta_view.py             # Módulo de download do Instagram
 │       └── pdf_view.py               # Módulo de utilitários de PDF
 │
 ├── tests/                            # Suíte de Testes Automatizados (pytest)
 │   ├── __init__.py
 │   ├── conftest.py                   # Fixtures compartilhadas e mocks
+│   ├── test_image_service.py         # Testes de processamento de imagens e PDF
 │   ├── test_instagram_service.py     # Testes de extração, login e sessão
-│   └── test_pdf_service.py           # Testes de operações de PDF
+│   ├── test_pdf_service.py           # Testes de operações de PDF
+│   └── test_security.py              # Testes de regressão de segurança
 │
 ├── build_exe.py                      # Script de compilação automatizada via PyInstaller
 ├── CHANGELOG.md                      # Histórico de alterações e versões
@@ -71,7 +75,7 @@ ProjetoPython/
 
 ## 🧪 Testes Automatizados e Qualidade de Código
 
-O projeto conta com suíte de testes com `pytest` e checagem de estilo e tipos:
+O projeto conta com suíte de testes com `pytest` e checagem de estilo e segurança:
 
 ```bash
 # Executar todos os testes
@@ -83,8 +87,8 @@ ruff check .
 # Formatação de código
 ruff format .
 
-# Verificação estática de tipos
-mypy core
+# Varredura estática de segurança
+bandit -r core/ gui/ -ll
 ```
 
 ---
@@ -109,7 +113,7 @@ O arquivo compilado estará disponível em:
    * Tipografia nativa baseada na família *Segoe UI*, com hierarquia clara de pesos e tamanhos.
 
 2. **Concorrência e Responsividade (`threading.Thread`):**
-   * Todas as operações de download, leitura de rede e processamento de arquivos ocorrem em background threads.
+   * Todas as operações pesadas ocorrem em background threads.
    * A interface nunca bloqueia ou entra em estado de *"Não respondendo"*.
    * Atualização de logs em tempo real através do dispatcher `after()` da thread principal.
 
@@ -117,6 +121,3 @@ O arquivo compilado estará disponível em:
    * Botão integrado para colar diretamente da área de transferência (`Clipboard`).
    * Integração com o Explorer do Windows para abertura direta de diretórios.
    * Alternância instantânea de temas e ajuste de DPI/Zoom em tempo real.
-
-4. **Skills do Antigravity Integradas (`.agents/skills/`):**
-   * Padrões prontos para qualidade de código, auditoria de segurança, gerenciamento de releases, automação de CI e testes.

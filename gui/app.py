@@ -1,7 +1,7 @@
 import customtkinter as ctk
 
 from gui.theme import COLORS, FONT_BODY, FONT_BODY_BOLD, FONT_SMALL
-from gui.views import HomeView, InstagramView, PdfView
+from gui.views import HomeView, ImageView, InstagramView, PdfView
 
 
 class App(ctk.CTk):
@@ -13,9 +13,9 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("PyToolbox")
-        self.geometry("980x660")
-        self.minsize(860, 560)
+        self.title("PyToolbox — Desktop Utility Suite")
+        self.geometry("1020x680")
+        self.minsize(900, 580)
 
         # Fundo da janela principal
         self.configure(fg_color=COLORS["bg_root"])
@@ -42,7 +42,7 @@ class App(ctk.CTk):
             border_color=COLORS["border"],
         )
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(5, weight=1)
+        self.sidebar.grid_rowconfigure(6, weight=1)
 
         # Cabeçalho da Sidebar
         brand_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
@@ -58,7 +58,7 @@ class App(ctk.CTk):
 
         brand_version = ctk.CTkLabel(
             brand_frame,
-            text="v1.0.0 • Desktop Suite",
+            text="v1.1.0 • Desktop Suite",
             font=FONT_SMALL,
             text_color=COLORS["text_muted"],
         )
@@ -118,9 +118,25 @@ class App(ctk.CTk):
         self.pdf_btn.grid(row=4, column=0, padx=14, pady=3, sticky="ew")
         self.nav_buttons["pdf"] = self.pdf_btn
 
+        # 4. Image Studio
+        self.img_btn = ctk.CTkButton(
+            self.sidebar,
+            text="Image Studio",
+            font=FONT_BODY_BOLD,
+            height=36,
+            anchor="w",
+            corner_radius=6,
+            fg_color="transparent",
+            text_color=COLORS["nav_inactive_text"],
+            hover_color=COLORS["nav_hover_bg"],
+            command=lambda: self.select_view("image"),
+        )
+        self.img_btn.grid(row=5, column=0, padx=14, pady=3, sticky="ew")
+        self.nav_buttons["image"] = self.img_btn
+
         # Rodapé da Sidebar (Configurações)
         settings_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        settings_frame.grid(row=6, column=0, padx=16, pady=20, sticky="ew")
+        settings_frame.grid(row=7, column=0, padx=16, pady=20, sticky="ew")
 
         # Divisor
         ctk.CTkFrame(settings_frame, height=1, fg_color=COLORS["border"]).pack(
@@ -175,6 +191,7 @@ class App(ctk.CTk):
             "home": HomeView(self, navigate_callback=self.select_view),
             "insta": InstagramView(self),
             "pdf": PdfView(self),
+            "image": ImageView(self),
         }
 
     def select_view(self, name: str):
