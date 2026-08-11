@@ -22,6 +22,7 @@ COLORS = {
     "bg_card": ("#FFFFFF", "#1A1D24"),
     "bg_card_secondary": ("#F8FAFC", "#20242D"),
     "bg_input": ("#FFFFFF", "#13151A"),
+    "input_bg": ("#FFFFFF", "#13151A"),
     # Bordas e Divisores
     "border": ("#E2E8F0", "#282C37"),
     "border_focus": ("#94A3B8", "#475569"),

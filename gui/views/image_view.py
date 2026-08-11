@@ -223,7 +223,7 @@ class ImageView(ctk.CTkFrame):
             dest_frame,
             font=FONT_BODY,
             height=32,
-            fg_color=COLORS["input_bg"],
+            fg_color=COLORS["bg_input"],
             border_color=COLORS["border"],
         )
         self.dest_folder_entry.insert(0, self.default_output_folder)
@@ -312,7 +312,7 @@ class ImageView(ctk.CTkFrame):
             dest_frame,
             font=FONT_BODY,
             height=32,
-            fg_color=COLORS["input_bg"],
+            fg_color=COLORS["bg_input"],
             border_color=COLORS["border"],
         )
         self.pdf_out_entry.insert(0, default_pdf)
@@ -409,7 +409,7 @@ class ImageView(ctk.CTkFrame):
             dest_frame,
             font=FONT_BODY,
             height=32,
-            fg_color=COLORS["input_bg"],
+            fg_color=COLORS["bg_input"],
             border_color=COLORS["border"],
         )
         self.dest_folder_entry.insert(0, self.default_output_folder)
@@ -490,7 +490,7 @@ class ImageView(ctk.CTkFrame):
         self.log_textbox = ctk.CTkTextbox(
             activity_card,
             font=FONT_MONO,
-            fg_color=COLORS["input_bg"],
+            fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
             border_width=1,
             border_color=COLORS["border"],
