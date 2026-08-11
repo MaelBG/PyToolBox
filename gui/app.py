@@ -1,4 +1,8 @@
+import contextlib
+import os
+
 import customtkinter as ctk
+from PIL import Image
 
 from gui.theme import COLORS, FONT_BODY, FONT_BODY_BOLD, FONT_SMALL
 from gui.views import HomeView, ImageView, InstagramView, PdfView
@@ -14,8 +18,9 @@ class App(ctk.CTk):
         super().__init__()
 
         self.title("PyToolbox — Desktop Utility Suite")
-        self.geometry("1020x680")
-        self.minsize(900, 580)
+        # Janela redimensionada para dimensões mais amplas e confortáveis
+        self.geometry("1240x780")
+        self.minsize(1040, 640)
 
         # Fundo da janela principal
         self.configure(fg_color=COLORS["bg_root"])
@@ -26,16 +31,27 @@ class App(ctk.CTk):
         self.current_view = None
         self.nav_buttons = {}
 
+        self._setup_window_icon()
         self._build_sidebar()
         self._init_views()
 
         # Inicia na aba principal
         self.select_view("home")
 
+    def _setup_window_icon(self):
+        """Aplica o ícone personalizado na janela principal e barra de tarefas."""
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.ico_path = os.path.join(base_dir, "assets", "icon.ico")
+        self.png_path = os.path.join(base_dir, "assets", "icon.png")
+
+        if os.path.exists(self.ico_path):
+            with contextlib.suppress(Exception):
+                self.iconbitmap(self.ico_path)
+
     def _build_sidebar(self):
         self.sidebar = ctk.CTkFrame(
             self,
-            width=230,
+            width=240,
             corner_radius=0,
             fg_color=COLORS["bg_sidebar"],
             border_width=1,
@@ -44,12 +60,29 @@ class App(ctk.CTk):
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_rowconfigure(6, weight=1)
 
-        # Cabeçalho da Sidebar
+        # Cabeçalho da Sidebar com Logotipo e Título
         brand_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        brand_frame.grid(row=0, column=0, padx=20, pady=(24, 20), sticky="ew")
+        brand_frame.grid(row=0, column=0, padx=16, pady=(22, 18), sticky="ew")
+
+        # Exibe o ícone se o arquivo existir
+        if hasattr(self, "png_path") and os.path.exists(self.png_path):
+            try:
+                logo_pil = Image.open(self.png_path)
+                self.logo_ctk_image = ctk.CTkImage(
+                    light_image=logo_pil,
+                    dark_image=logo_pil,
+                    size=(36, 36),
+                )
+                logo_label = ctk.CTkLabel(brand_frame, image=self.logo_ctk_image, text="")
+                logo_label.pack(side="left", padx=(0, 10))
+            except Exception:
+                pass
+
+        text_container = ctk.CTkFrame(brand_frame, fg_color="transparent")
+        text_container.pack(side="left", fill="both", expand=True)
 
         brand_title = ctk.CTkLabel(
-            brand_frame,
+            text_container,
             text="PyToolbox",
             font=ctk.CTkFont(family="Segoe UI", size=18, weight="bold"),
             text_color=COLORS["text_primary"],
@@ -57,7 +90,7 @@ class App(ctk.CTk):
         brand_title.pack(anchor="w")
 
         brand_version = ctk.CTkLabel(
-            brand_frame,
+            text_container,
             text="v1.1.0 • Desktop Suite",
             font=FONT_SMALL,
             text_color=COLORS["text_muted"],

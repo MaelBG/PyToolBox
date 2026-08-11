@@ -13,10 +13,16 @@ def build():
     print("🔨 Iniciando processo de compilação com PyInstaller...")
     print("=" * 60)
 
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    icon_path = os.path.join(base_dir, "assets", "icon.ico")
+    assets_dir = os.path.join(base_dir, "assets")
+
     # Comando PyInstaller
     # --noconsole: não abre janela preta de terminal do DOS ao abrir o app
     # --onefile: empacota tudo em um único arquivo .exe independente
     # --collect-all customtkinter: garante que fontes, temas e json do CustomTkinter sejam incluídos
+    # --icon: define o ícone do arquivo .exe
+    # --add-data: inclui pasta de assets com ícones
     # --name: define o nome do executável gerado
     cmd = [
         sys.executable,
@@ -26,10 +32,15 @@ def build():
         "--onefile",
         "--collect-all",
         "customtkinter",
+        f"--add-data={assets_dir};assets",
         "--name",
         "PyToolbox",
-        "main.py",
     ]
+
+    if os.path.exists(icon_path):
+        cmd.append(f"--icon={icon_path}")
+
+    cmd.append("main.py")
 
     print(f"Executando: {' '.join(cmd)}\n")
     result = subprocess.run(cmd)
