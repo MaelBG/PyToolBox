@@ -64,7 +64,7 @@ class HomeView(ctk.CTkFrame):
         insta_card = ctk.CTkFrame(
             grid_frame,
             fg_color=COLORS["bg_card"],
-            corner_radius=8,
+            corner_radius=10,
             border_width=1,
             border_color=COLORS["border"],
         )
@@ -102,7 +102,7 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            corner_radius=6,
+            corner_radius=8,
             command=lambda: self._navigate("insta"),
         ).pack(anchor="w", padx=16, pady=(0, 16))
 
@@ -110,7 +110,7 @@ class HomeView(ctk.CTkFrame):
         pdf_card = ctk.CTkFrame(
             grid_frame,
             fg_color=COLORS["bg_card"],
-            corner_radius=8,
+            corner_radius=10,
             border_width=1,
             border_color=COLORS["border"],
         )
@@ -145,7 +145,7 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            corner_radius=6,
+            corner_radius=8,
             command=lambda: self._navigate("pdf"),
         ).pack(anchor="w", padx=16, pady=(0, 16))
 
@@ -153,7 +153,7 @@ class HomeView(ctk.CTkFrame):
         img_card = ctk.CTkFrame(
             grid_frame,
             fg_color=COLORS["bg_card"],
-            corner_radius=8,
+            corner_radius=10,
             border_width=1,
             border_color=COLORS["border"],
         )
@@ -188,7 +188,7 @@ class HomeView(ctk.CTkFrame):
             fg_color=COLORS["accent"],
             hover_color=COLORS["accent_hover"],
             text_color=COLORS["accent_text"],
-            corner_radius=6,
+            corner_radius=8,
             command=lambda: self._navigate("image"),
         ).pack(anchor="w", padx=16, pady=(0, 16))
 

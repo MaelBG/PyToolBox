@@ -18,9 +18,9 @@ class App(ctk.CTk):
         super().__init__()
 
         self.title("PyToolbox — Desktop Utility Suite")
-        # Janela redimensionada para dimensões mais amplas e confortáveis
-        self.geometry("1240x780")
-        self.minsize(1040, 640)
+        # Janela ampla e confortável para visualização de documentos e mídia
+        self.geometry("1420x920")
+        self.minsize(1180, 720)
 
         # Fundo da janela principal
         self.configure(fg_color=COLORS["bg_root"])
@@ -51,7 +51,7 @@ class App(ctk.CTk):
     def _build_sidebar(self):
         self.sidebar = ctk.CTkFrame(
             self,
-            width=240,
+            width=250,
             corner_radius=0,
             fg_color=COLORS["bg_sidebar"],
             border_width=1,
@@ -91,7 +91,7 @@ class App(ctk.CTk):
 
         brand_version = ctk.CTkLabel(
             text_container,
-            text="v1.1.0 • Desktop Suite",
+            text="v1.3.0 • Desktop Suite",
             font=FONT_SMALL,
             text_color=COLORS["text_muted"],
         )

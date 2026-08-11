@@ -632,7 +632,7 @@ class PdfService:
             return None
 
     def render_merged_preview(
-        self, pdf_paths: list[str], max_pages_per_doc: int = 4, target_height: int = 120
+        self, pdf_paths: list[str], max_pages_per_doc: int = 4, target_height: int = 150
     ) -> list[dict[str, Any]]:
         """
         Gera uma sequência ordenada de miniaturas das páginas que compõem o PDF unificado.
@@ -673,7 +673,7 @@ class PdfService:
         return preview_items
 
     def render_extracted_preview(
-        self, pdf_path: str, page_ranges: str, target_height: int = 120
+        self, pdf_path: str, page_ranges: str, target_height: int = 150
     ) -> list[dict[str, Any]]:
         """
         Gera miniaturas das páginas selecionadas para extração.
@@ -717,7 +717,7 @@ class PdfService:
         self,
         pdf_path: str,
         max_pages: int = 8,
-        target_height: int = 120,
+        target_height: int = 150,
         rotation: int = 0,
     ) -> list[dict[str, Any]]:
         """
@@ -760,7 +760,7 @@ class PdfService:
         pdf_path: str,
         pages_to_remove: str,
         max_pages: int = 8,
-        target_height: int = 120,
+        target_height: int = 150,
     ) -> list[dict[str, Any]]:
         """
         Renderiza as páginas restantes que continuarão no documento após a remoção.

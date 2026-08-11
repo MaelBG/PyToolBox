@@ -274,14 +274,14 @@ class PdfView(ctk.CTkFrame):
         preview_container = ctk.CTkFrame(
             parent,
             fg_color=COLORS["bg_card_secondary"],
-            corner_radius=6,
+            corner_radius=10,
             border_width=1,
             border_color=COLORS["border"],
         )
         preview_container.pack(fill="x", pady=(0, 10))
 
         header = ctk.CTkFrame(preview_container, fg_color="transparent")
-        header.pack(fill="x", padx=12, pady=(8, 4))
+        header.pack(fill="x", padx=14, pady=(10, 6))
 
         ctk.CTkLabel(
             header,
@@ -301,10 +301,10 @@ class PdfView(ctk.CTkFrame):
         scroll_strip = ctk.CTkScrollableFrame(
             preview_container,
             orientation="horizontal",
-            height=130,
+            height=185,
             fg_color="transparent",
         )
-        scroll_strip.pack(fill="x", padx=8, pady=(0, 8))
+        scroll_strip.pack(fill="x", padx=10, pady=(0, 10))
 
         return preview_container, scroll_strip, summary_label
 
