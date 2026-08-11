@@ -602,3 +602,113 @@ class PdfService:
         except Exception as e:
             self._log(f"[ERRO] Falha inesperada ao extrair texto: {e}")
             return False
+
+    @staticmethod
+    def render_pdf_page_thumbnail(
+        pdf_path: str, page_index: int = 0, target_height: int = 130
+    ) -> Any:
+        """
+        Renderiza uma miniatura rápida de uma página de PDF.
+        Retorna uma instância de PIL.Image ou None.
+        """
+        if not os.path.exists(pdf_path):
+            return None
+
+        try:
+            import pypdfium2 as pdfium
+
+            doc = pdfium.PdfDocument(pdf_path)
+            if page_index < 0 or page_index >= len(doc):
+                doc.close()
+                return None
+
+            page = doc[page_index]
+            scale = target_height / max(1, page.get_height())
+            bitmap = page.render(scale=scale)
+            pil_img = bitmap.to_pil()
+            doc.close()
+            return pil_img
+        except Exception:
+            return None
+
+    def render_merged_preview(
+        self, pdf_paths: list[str], max_pages_per_doc: int = 4, target_height: int = 120
+    ) -> list[dict[str, Any]]:
+        """
+        Gera uma sequência ordenada de miniaturas das páginas que compõem o PDF unificado.
+        """
+        preview_items: list[dict[str, Any]] = []
+
+        try:
+            import pypdfium2 as pdfium
+        except ImportError:
+            return preview_items
+
+        for doc_idx, path in enumerate(pdf_paths, start=1):
+            if not os.path.exists(path):
+                continue
+            try:
+                doc = pdfium.PdfDocument(path)
+                total = len(doc)
+                pages_to_render = min(total, max_pages_per_doc)
+
+                for p_idx in range(pages_to_render):
+                    page = doc[p_idx]
+                    scale = target_height / max(1, page.get_height())
+                    pil_img = page.render(scale=scale).to_pil()
+
+                    preview_items.append(
+                        {
+                            "doc_name": os.path.basename(path),
+                            "doc_idx": doc_idx,
+                            "page_num": p_idx + 1,
+                            "total_doc_pages": total,
+                            "image": pil_img,
+                        }
+                    )
+                doc.close()
+            except Exception:
+                continue
+
+        return preview_items
+
+    def render_extracted_preview(
+        self, pdf_path: str, page_ranges: str, target_height: int = 120
+    ) -> list[dict[str, Any]]:
+        """
+        Gera miniaturas das páginas selecionadas para extração.
+        """
+        preview_items: list[dict[str, Any]] = []
+        if not os.path.exists(pdf_path):
+            return preview_items
+
+        try:
+            import pypdfium2 as pdfium
+        except ImportError:
+            return preview_items
+
+        try:
+            info = self.get_pdf_info(pdf_path)
+            total = info["num_pages"]
+            selected_indices = self._parse_page_ranges(page_ranges, total)
+            if not selected_indices:
+                return preview_items
+
+            doc = pdfium.PdfDocument(pdf_path)
+            for p_idx in selected_indices:
+                if p_idx < len(doc):
+                    page = doc[p_idx]
+                    scale = target_height / max(1, page.get_height())
+                    pil_img = page.render(scale=scale).to_pil()
+                    preview_items.append(
+                        {
+                            "doc_name": os.path.basename(pdf_path),
+                            "page_num": p_idx + 1,
+                            "image": pil_img,
+                        }
+                    )
+            doc.close()
+        except Exception:
+            pass
+
+        return preview_items

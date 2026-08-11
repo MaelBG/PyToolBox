@@ -158,3 +158,27 @@ class TestPdfService:
         assert success is True
         assert found_pwd == "supersegredo"
         assert os.path.exists(recov_out)
+
+    def test_render_pdf_page_thumbnail_success(self, sample_pdf):
+        img = PdfService.render_pdf_page_thumbnail(sample_pdf, page_index=0, target_height=100)
+        assert img is not None
+        assert img.height == 100
+
+    def test_render_pdf_page_thumbnail_nonexistent(self):
+        img = PdfService.render_pdf_page_thumbnail("nonexistent_file_xyz.pdf")
+        assert img is None
+
+    def test_render_merged_preview(self, sample_pdf, sample_pdf_two):
+        service = PdfService()
+        items = service.render_merged_preview([sample_pdf, sample_pdf_two], max_pages_per_doc=2)
+        assert len(items) == 4  # 2 pages from sample_pdf + 2 pages from sample_pdf_two
+        assert items[0]["page_num"] == 1
+        assert items[0]["image"] is not None
+
+    def test_render_extracted_preview(self, sample_pdf):
+        service = PdfService()
+        items = service.render_extracted_preview(sample_pdf, page_ranges="1, 3-4")
+        assert len(items) == 3
+        assert items[0]["page_num"] == 1
+        assert items[1]["page_num"] == 3
+        assert items[2]["page_num"] == 4
