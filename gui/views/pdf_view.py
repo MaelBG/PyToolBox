@@ -2,6 +2,7 @@ import os
 import sys
 import threading
 from datetime import datetime
+from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
@@ -133,16 +134,15 @@ class PdfView(ctk.CTkFrame):
             self._render_text_mode()
 
     # ==========================================
-    # UTILITÁRIOS DE DESTINO E NOMENCLATURA
+    # UTILITÁRIOS DE DESTINO E NOMENCLATURA DINÂMICA
     # ==========================================
     def _add_destination_controls(
         self, parent, default_filename: str, label_prefix: str = "Arquivo"
     ):
         """
-        Adiciona os campos padrão de 'Pasta de Destino' e 'Nome do Arquivo'
-        em um layout consistente e personalizável.
+        Adiciona os campos de 'Pasta de Destino' e 'Nome do Arquivo'
+        em um layout consistente e customizável.
         """
-        # 1. Pasta de Destino
         dest_row = parent.grid_size()[1]
         ctk.CTkLabel(
             parent,
@@ -185,7 +185,6 @@ class PdfView(ctk.CTkFrame):
             command=_browse_folder,
         ).pack(side="right")
 
-        # 2. Nome do Arquivo
         name_row = parent.grid_size()[1]
         ctk.CTkLabel(
             parent,
@@ -207,6 +206,16 @@ class PdfView(ctk.CTkFrame):
         filename_entry.grid(row=name_row, column=1, columnspan=2, pady=(0, 10), sticky="ew")
 
         return dest_folder_entry, filename_entry
+
+    def _update_filename_from_source(
+        self, entry: ctk.CTkEntry, file_path: str, action_suffix: str, ext: str = ".pdf"
+    ):
+        """Atualiza dinamicamente o nome padrão no padrão: {nome_documento}_{acao}{ext}."""
+        if file_path:
+            stem = Path(file_path).stem
+            new_name = f"{stem}_{action_suffix}{ext}"
+            entry.delete(0, "end")
+            entry.insert(0, new_name)
 
     def _resolve_output_filepath(
         self, folder_entry: ctk.CTkEntry, filename_entry: ctk.CTkEntry, default_ext: str = ".pdf"
@@ -262,7 +271,6 @@ class PdfView(ctk.CTkFrame):
             command=self._clear_merge_list,
         ).grid(row=0, column=2)
 
-        # Lista com scroll dos arquivos
         self.merge_scroll_frame = ctk.CTkScrollableFrame(
             self.form_container,
             height=120,
@@ -274,7 +282,6 @@ class PdfView(ctk.CTkFrame):
         self.merge_scroll_frame.pack(fill="x", pady=(0, 10))
         self._refresh_merge_list_ui()
 
-        # Configurações de Destino
         dest_grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
         dest_grid.pack(fill="x", pady=(0, 12))
         dest_grid.grid_columnconfigure(1, weight=1)
@@ -283,7 +290,6 @@ class PdfView(ctk.CTkFrame):
             dest_grid, default_filename="documento_unificado.pdf"
         )
 
-        # Botão Principal de Ação
         self.action_btn = ctk.CTkButton(
             self.form_container,
             text="Unir Documentos PDF",
@@ -307,10 +313,18 @@ class PdfView(ctk.CTkFrame):
                 if norm_f not in self.merge_files:
                     self.merge_files.append(norm_f)
             self._refresh_merge_list_ui()
+            # Atualiza o nome padrão com base no primeiro documento: {primeiro_pdf}_unificado.pdf
+            if self.merge_files and hasattr(self, "merge_filename_entry"):
+                self._update_filename_from_source(
+                    self.merge_filename_entry, self.merge_files[0], "unificado", ".pdf"
+                )
 
     def _clear_merge_list(self):
         self.merge_files.clear()
         self._refresh_merge_list_ui()
+        if hasattr(self, "merge_filename_entry"):
+            self.merge_filename_entry.delete(0, "end")
+            self.merge_filename_entry.insert(0, "documento_unificado.pdf")
 
     def _refresh_merge_list_ui(self):
         for widget in self.merge_scroll_frame.winfo_children():
@@ -481,7 +495,7 @@ class PdfView(ctk.CTkFrame):
 
         # 3. Destino e Nome
         self.extract_folder_entry, self.extract_filename_entry = self._add_destination_controls(
-            grid, default_filename="paginas_extraidas.pdf"
+            grid, default_filename="documento_extraido.pdf"
         )
 
         # Botão Principal
@@ -505,6 +519,10 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.extract_src_entry.delete(0, "end")
             self.extract_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_extraido.pdf
+            self._update_filename_from_source(
+                self.extract_filename_entry, file_path, "extraido", ".pdf"
+            )
 
             info = self.service.get_pdf_info(file_path)
             if info["error"]:
@@ -579,7 +597,6 @@ class PdfView(ctk.CTkFrame):
             command=self._browse_restr_source,
         ).grid(row=0, column=2, pady=(0, 8))
 
-        # Dica / Explicação
         hint_label = ctk.CTkLabel(
             grid,
             text="💡 Remove travas de cópia de texto, anotação e impressão instantaneamente sem pedir senha.",
@@ -591,7 +608,7 @@ class PdfView(ctk.CTkFrame):
 
         # 2. Destino e Nome
         self.restr_folder_entry, self.restr_filename_entry = self._add_destination_controls(
-            grid, default_filename="documento_irrestrito.pdf"
+            grid, default_filename="documento_liberado.pdf"
         )
 
         # Botão Principal
@@ -615,6 +632,10 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.restr_src_entry.delete(0, "end")
             self.restr_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_liberado.pdf
+            self._update_filename_from_source(
+                self.restr_filename_entry, file_path, "liberado", ".pdf"
+            )
 
     def _execute_remove_restrictions(self):
         src = self.restr_src_entry.get().strip()
@@ -701,7 +722,6 @@ class PdfView(ctk.CTkFrame):
         self.recov_mode_dropdown.set("Senhas Comuns & PINs Frequentes")
         self.recov_mode_dropdown.pack(side="left", fill="x", expand=True)
 
-        # Botão para carregar wordlist personalizada
         self.load_wordlist_btn = ctk.CTkButton(
             method_frame,
             text="Arquivo .txt",
@@ -724,7 +744,7 @@ class PdfView(ctk.CTkFrame):
         )
         self.recov_status_label.grid(row=2, column=1, columnspan=2, pady=(0, 8), sticky="w")
 
-        # 4. Destino (salva o PDF desbloqueado automaticamente se encontrar)
+        # 4. Destino
         self.recov_folder_entry, self.recov_filename_entry = self._add_destination_controls(
             grid, default_filename="documento_recuperado.pdf"
         )
@@ -791,6 +811,10 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.recov_src_entry.delete(0, "end")
             self.recov_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_recuperado.pdf
+            self._update_filename_from_source(
+                self.recov_filename_entry, file_path, "recuperado", ".pdf"
+            )
 
     def _stop_recovery(self):
         self.cancel_requested = True
@@ -942,6 +966,10 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.unlock_src_entry.delete(0, "end")
             self.unlock_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_desbloqueado.pdf
+            self._update_filename_from_source(
+                self.unlock_filename_entry, file_path, "desbloqueado", ".pdf"
+            )
 
     def _execute_unlock(self):
         src = self.unlock_src_entry.get().strip()
@@ -1042,6 +1070,10 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.protect_src_entry.delete(0, "end")
             self.protect_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_protegido.pdf
+            self._update_filename_from_source(
+                self.protect_filename_entry, file_path, "protegido", ".pdf"
+            )
 
     def _execute_protect(self):
         src = self.protect_src_entry.get().strip()
@@ -1104,7 +1136,7 @@ class PdfView(ctk.CTkFrame):
 
         # 2. Destino e Nome (.txt)
         self.text_folder_entry, self.text_filename_entry = self._add_destination_controls(
-            grid, default_filename="texto_extraido.txt", label_prefix="Texto"
+            grid, default_filename="documento_texto.txt", label_prefix="Texto"
         )
 
         # Botão Principal
@@ -1128,6 +1160,8 @@ class PdfView(ctk.CTkFrame):
         if file_path:
             self.text_src_entry.delete(0, "end")
             self.text_src_entry.insert(0, os.path.abspath(file_path))
+            # Nome padrão: {nome}_texto.txt
+            self._update_filename_from_source(self.text_filename_entry, file_path, "texto", ".txt")
 
     def _execute_text(self):
         src = self.text_src_entry.get().strip()
