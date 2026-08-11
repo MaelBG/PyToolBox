@@ -712,3 +712,350 @@ class PdfService:
             pass
 
         return preview_items
+
+    def rotate_pages(
+        self,
+        pdf_path: str,
+        rotation: int = 90,
+        page_ranges: str = "",
+        output_path: str = "",
+    ) -> bool:
+        """
+        Gira as páginas do PDF no sentido horário (90, 180 ou 270 graus).
+        Se page_ranges estiver vazio, gira todas as páginas.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        if rotation not in (90, 180, 270):
+            self._log(f"[ERRO] Ângulo de rotação inválido: {rotation}. Use 90, 180 ou 270.")
+            return False
+
+        try:
+            reader = PdfReader(pdf_path)
+            total = len(reader.pages)
+            if total == 0:
+                self._log("[ERRO] O documento não possui páginas.")
+                return False
+
+            pages_to_rotate = (
+                self._parse_page_ranges(page_ranges, total)
+                if page_ranges.strip()
+                else list(range(total))
+            )
+
+            writer = PdfWriter()
+            for idx, page in enumerate(reader.pages):
+                if idx in pages_to_rotate:
+                    page.rotate(rotation)
+                writer.add_page(page)
+
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            self._log(
+                f"[CONCLUÍDO] {len(pages_to_rotate)} página(s) girada(s) em {rotation}° com sucesso:\n  -> {safe_out}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao girar páginas: {e}")
+            return False
+
+    def remove_pages(self, pdf_path: str, page_ranges: str, output_path: str) -> bool:
+        """
+        Remove páginas específicas do PDF e salva as páginas restantes.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        try:
+            reader = PdfReader(pdf_path)
+            total = len(reader.pages)
+            pages_to_delete = set(self._parse_page_ranges(page_ranges, total))
+
+            if not pages_to_delete:
+                self._log("[ERRO] Nenhuma página válida especificada para remoção.")
+                return False
+
+            if len(pages_to_delete) >= total:
+                self._log("[ERRO] Não é possível remover todas as páginas do documento.")
+                return False
+
+            writer = PdfWriter()
+            kept_count = 0
+            for idx, page in enumerate(reader.pages):
+                if idx not in pages_to_delete:
+                    writer.add_page(page)
+                    kept_count += 1
+
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            self._log(
+                f"[CONCLUÍDO] {len(pages_to_delete)} página(s) removida(s). Documento salvo com {kept_count} páginas:\n  -> {safe_out}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao remover páginas: {e}")
+            return False
+
+    def split_pdf(self, pdf_path: str, output_folder: str, prefix: str = "") -> bool:
+        """
+        Divide o documento salvando cada página como um arquivo PDF individual.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        try:
+            reader = PdfReader(pdf_path)
+            total = len(reader.pages)
+            if total == 0:
+                self._log("[ERRO] Documento vazio.")
+                return False
+
+            safe_folder = self._resolve_safe_output(os.path.join(output_folder, "dummy.pdf"))
+            out_dir = os.path.dirname(safe_folder)
+            doc_prefix = prefix or Path(pdf_path).stem
+
+            digits = max(2, len(str(total)))
+            for idx, page in enumerate(reader.pages, start=1):
+                writer = PdfWriter()
+                writer.add_page(page)
+                page_filename = f"{doc_prefix}_pag_{idx:0{digits}d}.pdf"
+                dest_path = os.path.join(out_dir, page_filename)
+                with open(dest_path, "wb") as f_out:
+                    writer.write(f_out)
+
+            self._log(
+                f"[CONCLUÍDO] Documento dividido com sucesso em {total} arquivos individuais:\n  -> Pasta: {out_dir}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao dividir PDF: {e}")
+            return False
+
+    def pdf_to_images(
+        self,
+        pdf_path: str,
+        output_folder: str,
+        image_format: str = "PNG",
+        dpi_scale: float = 2.0,
+    ) -> list[str]:
+        """
+        Converte todas as páginas do PDF em imagens individuais de alta resolução.
+        """
+        saved_images: list[str] = []
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return saved_images
+
+        try:
+            import pypdfium2 as pdfium
+        except ImportError:
+            self._log("[ERRO] Módulo de renderização pypdfium2 não disponível.")
+            return saved_images
+
+        try:
+            doc = pdfium.PdfDocument(pdf_path)
+            total = len(doc)
+            if total == 0:
+                self._log("[ERRO] Documento sem páginas.")
+                return saved_images
+
+            safe_folder = self._resolve_safe_output(os.path.join(output_folder, "dummy.txt"))
+            out_dir = os.path.dirname(safe_folder)
+            base_stem = Path(pdf_path).stem
+            fmt_ext = image_format.lower()
+            if fmt_ext == "jpeg":
+                fmt_ext = "jpg"
+
+            digits = max(2, len(str(total)))
+            for idx, page in enumerate(doc, start=1):
+                bitmap = page.render(scale=dpi_scale)
+                pil_img = bitmap.to_pil()
+                img_name = f"{base_stem}_pag_{idx:0{digits}d}.{fmt_ext}"
+                dest_path = os.path.join(out_dir, img_name)
+
+                if fmt_ext in ("jpg", "jpeg") and pil_img.mode in ("RGBA", "P"):
+                    pil_img = pil_img.convert("RGB")
+
+                pil_img.save(dest_path)
+                saved_images.append(dest_path)
+
+            doc.close()
+            self._log(
+                f"[CONCLUÍDO] {len(saved_images)} página(s) convertida(s) para {image_format.upper()}:\n  -> Pasta: {out_dir}"
+            )
+            return saved_images
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao converter PDF para imagens: {e}")
+            return saved_images
+
+    def compress_pdf(self, pdf_path: str, output_path: str) -> bool:
+        """
+        Comprime streams de dados e objetos idênticos do PDF para reduzir o tamanho em MB.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        try:
+            reader = PdfReader(pdf_path)
+            writer = PdfWriter()
+
+            for page in reader.pages:
+                new_page = writer.add_page(page)
+                new_page.compress_content_streams()
+
+            try:
+                writer.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
+            except TypeError:
+                writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+
+            orig_size = os.path.getsize(pdf_path)
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            new_size = os.path.getsize(safe_out)
+            reduction = max(0.0, (1.0 - (new_size / max(1, orig_size))) * 100)
+
+            self._log(
+                f"[CONCLUÍDO] PDF comprimido com sucesso!\n"
+                f"  -> Original: {orig_size / (1024 * 1024):.2f} MB\n"
+                f"  -> Otimizado: {new_size / (1024 * 1024):.2f} MB ({reduction:.1f}% de redução)\n"
+                f"  -> Arquivo: {safe_out}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao comprimir PDF: {e}")
+            return False
+
+    def add_watermark(
+        self,
+        pdf_path: str,
+        watermark_text: str,
+        output_path: str,
+        opacity: float = 0.25,
+        font_size: int = 45,
+        angle: float = 45.0,
+    ) -> bool:
+        """
+        Aplica carimbo / marca d'água textual em todas as páginas do PDF.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        if not watermark_text.strip():
+            self._log("[ERRO] Texto da marca d'água não fornecido.")
+            return False
+
+        try:
+            import io
+
+            from reportlab.lib.colors import Color
+            from reportlab.pdfgen import canvas
+
+            reader = PdfReader(pdf_path)
+            writer = PdfWriter()
+
+            for page in reader.pages:
+                media_box = page.mediabox
+                page_w = float(media_box.width)
+                page_h = float(media_box.height)
+
+                packet = io.BytesIO()
+                can = canvas.Canvas(packet, pagesize=(page_w, page_h))
+                can.saveState()
+                can.setFillColor(Color(0.5, 0.5, 0.5, alpha=opacity))
+                can.setFont("Helvetica-Bold", font_size)
+                can.translate(page_w / 2.0, page_h / 2.0)
+                can.rotate(angle)
+                can.drawCentredString(0, 0, watermark_text.strip())
+                can.restoreState()
+                can.save()
+                packet.seek(0)
+
+                overlay_reader = PdfReader(packet)
+                page.merge_page(overlay_reader.pages[0])
+                writer.add_page(page)
+
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            self._log(
+                f"[CONCLUÍDO] Marca d'água '{watermark_text}' aplicada com sucesso:\n  -> {safe_out}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao aplicar marca d'água: {e}")
+            return False
+
+    def add_page_numbers(
+        self,
+        pdf_path: str,
+        output_path: str,
+        format_str: str = "Página {page} de {total}",
+        position: str = "bottom-center",
+    ) -> bool:
+        """
+        Adiciona numeração automática de páginas no rodapé do documento.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        try:
+            import io
+
+            from reportlab.lib.colors import HexColor
+            from reportlab.pdfgen import canvas
+
+            reader = PdfReader(pdf_path)
+            total = len(reader.pages)
+            writer = PdfWriter()
+
+            for idx, page in enumerate(reader.pages, start=1):
+                media_box = page.mediabox
+                page_w = float(media_box.width)
+                page_h = float(media_box.height)
+
+                packet = io.BytesIO()
+                can = canvas.Canvas(packet, pagesize=(page_w, page_h))
+                can.setFont("Helvetica", 9)
+                can.setFillColor(HexColor("#555555"))
+
+                text = format_str.format(page=idx, total=total)
+
+                if "right" in position:
+                    can.drawRightString(page_w - 36, 24, text)
+                elif "left" in position:
+                    can.drawString(36, 24, text)
+                else:  # bottom-center
+                    can.drawCentredString(page_w / 2.0, 24, text)
+
+                can.save()
+                packet.seek(0)
+
+                overlay_reader = PdfReader(packet)
+                page.merge_page(overlay_reader.pages[0])
+                writer.add_page(page)
+
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            self._log(
+                f"[CONCLUÍDO] Numeração de páginas adicionada com sucesso em {total} páginas:\n  -> {safe_out}"
+            )
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao numerar páginas: {e}")
+            return False

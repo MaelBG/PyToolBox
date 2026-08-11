@@ -182,3 +182,67 @@ class TestPdfService:
         assert items[0]["page_num"] == 1
         assert items[1]["page_num"] == 3
         assert items[2]["page_num"] == 4
+
+    def test_rotate_pages(self, sample_pdf, temp_dir):
+        service = PdfService()
+        out_path = os.path.join(temp_dir, "rotated.pdf")
+        success = service.rotate_pages(
+            sample_pdf, rotation=90, page_ranges="1-2", output_path=out_path
+        )
+        assert success is True
+        assert os.path.exists(out_path)
+        reader = PdfReader(out_path)
+        assert len(reader.pages) == 5
+        assert reader.pages[0].rotation == 90
+        assert reader.pages[2].rotation == 0
+
+    def test_remove_pages(self, sample_pdf, temp_dir):
+        service = PdfService()
+        out_path = os.path.join(temp_dir, "removed.pdf")
+        success = service.remove_pages(sample_pdf, page_ranges="2, 4", output_path=out_path)
+        assert success is True
+        assert os.path.exists(out_path)
+        reader = PdfReader(out_path)
+        assert len(reader.pages) == 3  # 5 - 2 = 3
+
+    def test_split_pdf(self, sample_pdf, temp_dir):
+        service = PdfService()
+        split_dir = os.path.join(temp_dir, "split_out")
+        success = service.split_pdf(sample_pdf, output_folder=split_dir, prefix="doc")
+        assert success is True
+        files = [f for f in os.listdir(split_dir) if f.endswith(".pdf")]
+        assert len(files) == 5
+
+    def test_pdf_to_images(self, sample_pdf, temp_dir):
+        service = PdfService()
+        img_dir = os.path.join(temp_dir, "img_out")
+        saved = service.pdf_to_images(sample_pdf, output_folder=img_dir, image_format="PNG")
+        assert len(saved) == 5
+        for p in saved:
+            assert os.path.exists(p)
+            assert p.endswith(".png")
+
+    def test_compress_pdf(self, sample_pdf, temp_dir):
+        service = PdfService()
+        out_path = os.path.join(temp_dir, "compressed.pdf")
+        success = service.compress_pdf(sample_pdf, out_path)
+        assert success is True
+        assert os.path.exists(out_path)
+
+    def test_add_watermark(self, sample_pdf, temp_dir):
+        service = PdfService()
+        out_path = os.path.join(temp_dir, "watermarked.pdf")
+        success = service.add_watermark(sample_pdf, "CONFIDENCIAL", out_path)
+        assert success is True
+        assert os.path.exists(out_path)
+        reader = PdfReader(out_path)
+        assert len(reader.pages) == 5
+
+    def test_add_page_numbers(self, sample_pdf, temp_dir):
+        service = PdfService()
+        out_path = os.path.join(temp_dir, "numbered.pdf")
+        success = service.add_page_numbers(sample_pdf, out_path, position="bottom-center")
+        assert success is True
+        assert os.path.exists(out_path)
+        reader = PdfReader(out_path)
+        assert len(reader.pages) == 5
