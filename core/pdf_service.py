@@ -9,14 +9,14 @@ class PdfService:
     - Mesclagem (Merge)
     - Divisão e Extração de Páginas (Split/Extract)
     - Criptografia e Proteção por Senha
-    - Desbloqueio de PDF protegido
+    - Desbloqueio e Descriptografia de PDF
     - Extração de Texto
     """
 
-    def __init__(self, log_callback: Optional[Callable[[str], None]] = None):
+    def __init__(self, log_callback: Optional[Callable[[str], None]] = None) -> None:
         self.log_callback = log_callback
 
-    def _log(self, message: str):
+    def _log(self, message: str) -> None:
         if self.log_callback:
             self.log_callback(message)
         else:
@@ -24,23 +24,48 @@ class PdfService:
 
     @staticmethod
     def get_pdf_info(pdf_path: str) -> dict:
-        """Retorna metadados básicos do PDF como quantidade de páginas e se está criptografado."""
+        """
+        Retorna metadados básicos do PDF como quantidade de páginas e se está criptografado.
+
+        Args:
+            pdf_path: Caminho para o arquivo PDF.
+
+        Returns:
+            Dicionário com 'num_pages', 'is_encrypted' e 'error'.
+        """
+        if not os.path.exists(pdf_path):
+            return {
+                "num_pages": 0,
+                "is_encrypted": False,
+                "error": f"Arquivo não encontrado: {pdf_path}",
+            }
         try:
             reader = PdfReader(pdf_path)
+            is_encrypted = bool(reader.is_encrypted)
+            num_pages = 0 if is_encrypted else len(reader.pages)
             return {
-                "num_pages": len(reader.pages),
-                "is_encrypted": reader.is_encrypted,
-                "error": None
+                "num_pages": num_pages,
+                "is_encrypted": is_encrypted,
+                "error": None,
             }
         except Exception as e:
             return {
                 "num_pages": 0,
                 "is_encrypted": False,
-                "error": str(e)
+                "error": str(e),
             }
 
     def merge_pdfs(self, pdf_paths: List[str], output_path: str) -> bool:
-        """Mescla uma lista ordenada de PDFs em um único arquivo."""
+        """
+        Mescla uma lista ordenada de PDFs em um único arquivo.
+
+        Args:
+            pdf_paths: Lista de caminhos de arquivos PDF para unir.
+            output_path: Caminho do arquivo final gerado.
+
+        Returns:
+            True se a operação for concluída com sucesso, False caso contrário.
+        """
         if not pdf_paths or len(pdf_paths) < 2:
             self._log("[ERRO] Selecione ao menos 2 arquivos PDF para mesclar.")
             return False
@@ -60,7 +85,10 @@ class PdfService:
                 self._log(f"[PROCESSANDO] ({idx}/{len(pdf_paths)}) Anexando: {os.path.basename(path)}")
                 writer.append(path)
 
-            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+            out_dir = os.path.dirname(os.path.abspath(output_path))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+
             with open(output_path, "wb") as f_out:
                 writer.write(f_out)
             writer.close()
@@ -75,30 +103,60 @@ class PdfService:
     @staticmethod
     def _parse_page_ranges(range_str: str, total_pages: int) -> List[int]:
         """
-        Converte strings como '1-3, 5, 8-10' em lista de índices 0-indexed: [0, 1, 2, 4, 7, 8, 9]
+        Converte strings de intervalos como '1-3, 5, 8-10' em lista de índices 0-indexed.
+
+        Args:
+            range_str: String contendo páginas e/ou intervalos separados por vírgula.
+            total_pages: Total de páginas do documento.
+
+        Returns:
+            Lista ordenada e sem duplicatas de índices (0-based).
         """
+        if not range_str or total_pages <= 0:
+            return []
+
         selected_pages = set()
         parts = [p.strip() for p in range_str.split(",") if p.strip()]
 
         for part in parts:
-            if "-" in part:
-                start_str, end_str = part.split("-", 1)
-                start = int(start_str.strip())
-                end = int(end_str.strip())
-                for p in range(start, end + 1):
+            try:
+                if "-" in part:
+                    start_str, end_str = part.split("-", 1)
+                    start = int(start_str.strip())
+                    end = int(end_str.strip())
+                    if start > end:
+                        start, end = end, start
+                    for p in range(start, end + 1):
+                        if 1 <= p <= total_pages:
+                            selected_pages.add(p - 1)
+                else:
+                    p = int(part.strip())
                     if 1 <= p <= total_pages:
                         selected_pages.add(p - 1)
-            else:
-                p = int(part.strip())
-                if 1 <= p <= total_pages:
-                    selected_pages.add(p - 1)
+            except ValueError:
+                # Ignora tokens inválidos não numéricos
+                continue
 
         return sorted(list(selected_pages))
 
     def extract_pages(self, pdf_path: str, page_ranges: str, output_path: str) -> bool:
-        """Extrai páginas específicas de um PDF para um novo documento."""
+        """
+        Extrai páginas específicas de um PDF para um novo documento.
+
+        Args:
+            pdf_path: Arquivo PDF de origem.
+            page_ranges: Intervalo de páginas (ex: '1-3, 5').
+            output_path: Arquivo PDF de destino.
+
+        Returns:
+            True se extraído com sucesso, False caso contrário.
+        """
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo de origem não encontrado: {pdf_path}")
+            return False
+
+        if not output_path:
+            self._log("[ERRO] Caminho de saída não informado.")
             return False
 
         try:
@@ -120,9 +178,13 @@ class PdfService:
             for page_num in pages_to_extract:
                 writer.add_page(reader.pages[page_num])
 
-            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+            out_dir = os.path.dirname(os.path.abspath(output_path))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+
             with open(output_path, "wb") as f_out:
                 writer.write(f_out)
+            writer.close()
 
             self._log(f"[CONCLUÍDO] {len(pages_to_extract)} página(s) extraída(s) com sucesso em:\n  -> {output_path}")
             return True
@@ -132,13 +194,27 @@ class PdfService:
             return False
 
     def protect_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
-        """Aplica criptografia AES e senha a um PDF."""
+        """
+        Aplica criptografia AES e senha a um PDF.
+
+        Args:
+            pdf_path: Arquivo PDF de origem.
+            password: Senha para proteção.
+            output_path: Arquivo PDF de destino.
+
+        Returns:
+            True se protegido com sucesso, False caso contrário.
+        """
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
             return False
 
         if not password:
             self._log("[ERRO] Informe uma senha válida.")
+            return False
+
+        if not output_path:
+            self._log("[ERRO] Caminho de saída não informado.")
             return False
 
         try:
@@ -151,9 +227,13 @@ class PdfService:
             self._log("[INFO] Aplicando criptografia ao documento...")
             writer.encrypt(user_password=password, owner_password=password, use_128bit=True)
 
-            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+            out_dir = os.path.dirname(os.path.abspath(output_path))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+
             with open(output_path, "wb") as f_out:
                 writer.write(f_out)
+            writer.close()
 
             self._log(f"[CONCLUÍDO] PDF criptografado e salvo com sucesso em:\n  -> {output_path}")
             return True
@@ -162,10 +242,69 @@ class PdfService:
             self._log(f"[ERRO] Falha ao proteger PDF: {e}")
             return False
 
-    def extract_text(self, pdf_path: str, output_txt_path: str) -> bool:
-        """Extrai todo o conteúdo textual do PDF e salva em arquivo .txt."""
+    def unlock_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
+        """
+        Desbloqueia e remove a proteção por senha de um PDF criptografado.
+
+        Args:
+            pdf_path: Arquivo PDF protegido.
+            password: Senha para desbloqueio.
+            output_path: Arquivo PDF resultante descriptografado.
+
+        Returns:
+            True se desbloqueado com sucesso, False caso contrário.
+        """
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        if not output_path:
+            self._log("[ERRO] Caminho de saída não informado.")
+            return False
+
+        try:
+            reader = PdfReader(pdf_path)
+            if reader.is_encrypted:
+                decrypt_success = reader.decrypt(password)
+                if decrypt_success == 0:
+                    self._log("[ERRO] Senha incorreta para desbloquear o PDF.")
+                    return False
+
+            writer = PdfWriter()
+            for page in reader.pages:
+                writer.add_page(page)
+
+            out_dir = os.path.dirname(os.path.abspath(output_path))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+
+            with open(output_path, "wb") as f_out:
+                writer.write(f_out)
+            writer.close()
+
+            self._log(f"[CONCLUÍDO] PDF desbloqueado e salvo em:\n  -> {output_path}")
+            return True
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao desbloquear PDF: {e}")
+            return False
+
+    def extract_text(self, pdf_path: str, output_txt_path: str) -> bool:
+        """
+        Extrai todo o conteúdo textual do PDF e salva em arquivo .txt.
+
+        Args:
+            pdf_path: Arquivo PDF de origem.
+            output_txt_path: Caminho do arquivo texto gerado.
+
+        Returns:
+            True se extraído com sucesso, False caso contrário.
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        if not output_txt_path:
+            self._log("[ERRO] Caminho de saída não informado.")
             return False
 
         try:
@@ -179,7 +318,9 @@ class PdfService:
                 extracted_lines.append(f"--- PÁGINA {idx} ---\n\n{page_text.strip()}\n\n")
 
             full_text = "".join(extracted_lines)
-            os.makedirs(os.path.dirname(os.path.abspath(output_txt_path)), exist_ok=True)
+            out_dir = os.path.dirname(os.path.abspath(output_txt_path))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
 
             with open(output_txt_path, "w", encoding="utf-8") as f_out:
                 f_out.write(full_text)

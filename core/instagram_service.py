@@ -1,7 +1,7 @@
 import os
 import re
-import instaloader
 from typing import Callable, Optional
+import instaloader
 
 
 class InstagramDownloaderService:
@@ -11,15 +11,15 @@ class InstagramDownloaderService:
     comunicação assíncrona com callbacks em tempo real.
     """
 
-    def __init__(self, log_callback: Optional[Callable[[str], None]] = None):
+    def __init__(self, log_callback: Optional[Callable[[str], None]] = None) -> None:
         self.log_callback = log_callback
         self.session_file = os.path.join(os.path.expanduser("~"), ".pytoolbox_insta_session")
-        self.current_user = None
+        self.current_user: Optional[str] = None
 
         self._init_loader()
         self.load_saved_session()
 
-    def _init_loader(self):
+    def _init_loader(self) -> None:
         """Inicializa o Instaloader com configurações que evitam travamentos em loops de 666s."""
         self.loader = instaloader.Instaloader(
             download_videos=True,
@@ -30,10 +30,10 @@ class InstagramDownloaderService:
             compress_json=False,
             post_metadata_txt_pattern="",
             fatal_status_codes=[429, 401, 403, 404],
-            max_connection_attempts=1
+            max_connection_attempts=1,
         )
 
-    def _log(self, message: str):
+    def _log(self, message: str) -> None:
         """Envia mensagem ao callback de log ou saída padrão."""
         if self.log_callback:
             self.log_callback(message)
@@ -42,7 +42,7 @@ class InstagramDownloaderService:
 
     def is_logged_in(self) -> bool:
         """Verifica se há uma sessão autenticada ativa."""
-        return self.loader.context.is_logged_in
+        return bool(self.loader.context.is_logged_in)
 
     def get_logged_user(self) -> Optional[str]:
         """Retorna o nome do usuário autenticado atual."""
@@ -53,6 +53,10 @@ class InstagramDownloaderService:
     def login_with_credentials(self, username: str, password: str) -> bool:
         """Efetua login com usuário e senha e salva a sessão localmente."""
         username = username.strip().replace("@", "")
+        if not username or not password:
+            self._log("[ERRO] Usuário e senha são obrigatórios.")
+            return False
+
         self._log(f"[CONTA] Autenticando conta @{username} no Instagram...")
         try:
             self.loader.login(username, password)
@@ -75,14 +79,14 @@ class InstagramDownloaderService:
             self._log("[CONTA] Validando cookie de sessão...")
             self.loader.context._session.cookies.set("sessionid", sessionid, domain=".instagram.com")
             if "%" in sessionid:
-                user_id = sessionid.split("%")[0]
+                user_id = sessionid.split("%", 1)[0]
                 self.loader.context._session.cookies.set("ds_user_id", user_id, domain=".instagram.com")
 
-            # Salva o sessionid em arquivo local
+            # Salva o sessionid em arquivo local de forma segura
             with open(self.session_file, "w", encoding="utf-8") as f:
-                f.write(f"cookie:{sessionid}:{username}")
+                f.write(f"cookie:{sessionid}:{username.strip()}")
 
-            self.current_user = username or "Sessão Ativa"
+            self.current_user = username.strip() or "Sessão Ativa"
             self._log("[CONTA] Sessão autenticada via cookie com sucesso.")
             return True
         except Exception as e:
@@ -99,41 +103,62 @@ class InstagramDownloaderService:
                 content = f.read().strip()
 
             if content.startswith("cookie:"):
-                parts = content.split(":")
-                sessionid = parts[1]
-                user = parts[2] if len(parts) > 2 else ""
-                self.loader.context._session.cookies.set("sessionid", sessionid, domain=".instagram.com")
-                if "%" in sessionid:
-                    self.loader.context._session.cookies.set("ds_user_id", sessionid.split("%")[0], domain=".instagram.com")
-                self.current_user = user or "Sessão Ativa"
-                return True
+                parts = content.split(":", 2)
+                if len(parts) >= 2:
+                    sessionid = parts[1]
+                    user = parts[2] if len(parts) > 2 else ""
+                    self.loader.context._session.cookies.set(
+                        "sessionid", sessionid, domain=".instagram.com"
+                    )
+                    if "%" in sessionid:
+                        self.loader.context._session.cookies.set(
+                            "ds_user_id", sessionid.split("%", 1)[0], domain=".instagram.com"
+                        )
+                    self.current_user = user or "Sessão Ativa"
+                    return True
             else:
                 self.loader.load_session_from_file(None, filename=self.session_file)
                 self.current_user = self.loader.context.username
                 return True
         except Exception:
             return False
+        return False
 
-    def logout(self):
-        """Remove a sessão salva."""
+    def logout(self) -> None:
+        """Remove a sessão salva e reinicializa o contexto."""
         self._init_loader()
         self.current_user = None
         if os.path.exists(self.session_file):
             try:
                 os.remove(self.session_file)
-            except Exception:
+            except OSError:
                 pass
         self._log("[CONTA] Sessão desconectada. Operando em modo anônimo.")
 
     @staticmethod
     def extract_shortcode(url_or_code: str) -> Optional[str]:
-        """Extrai o código identificador da publicação a partir de uma URL ou texto."""
+        """
+        Extrai o código identificador da publicação a partir de uma URL ou texto.
+
+        Exemplos suportados:
+        - https://www.instagram.com/p/C12345/
+        - https://www.instagram.com/reel/C12345/?utm_source=...
+        - https://www.instagram.com/reels/C12345/
+        - https://www.instagram.com/tv/C12345/
+        - C12345
+        """
+        if not url_or_code:
+            return None
+
         url_or_code = url_or_code.strip()
-        match = re.search(r'(?:p|reel|tv)/([^/?#&]+)', url_or_code)
+        match = re.search(r"(?:p|reel|reels|tv)/([^/?#&]+)", url_or_code)
         if match:
             return match.group(1)
-        if re.match(r'^[A-Za-z0-9_-]+$', url_or_code) and len(url_or_code) >= 5:
+
+        # Trata string alfanumérica direta como código
+        if re.match(r"^[A-Za-z0-9_-]+$", url_or_code) and len(url_or_code) >= 5:
             return url_or_code
+
         return None
 
     def download_post_by_url(self, url_or_code: str, output_folder: str) -> bool:
@@ -167,7 +192,10 @@ class InstagramDownloaderService:
         except instaloader.exceptions.InstaloaderException as e:
             err_msg = str(e)
             if "429" in err_msg or "Too Many Requests" in err_msg:
-                self._log("[AVISO 429] O Instagram bloqueou a consulta anônima. Conecte sua conta no botão 'Conta Instagram' para contornar essa restrição.")
+                self._log(
+                    "[AVISO 429] O Instagram bloqueou a consulta anônima. "
+                    "Conecte sua conta no botão 'Conta Instagram' para contornar essa restrição."
+                )
             else:
                 self._log(f"[ERRO INSTALOADER] {err_msg}")
             return False
@@ -197,7 +225,10 @@ class InstagramDownloaderService:
         except instaloader.exceptions.InstaloaderException as e:
             err_msg = str(e)
             if "429" in err_msg or "Too Many Requests" in err_msg:
-                self._log("[AVISO 429] O Instagram bloqueou a consulta anônima para fotos de perfil. Conecte sua conta no botão 'Conta Instagram' para baixar sem bloqueios.")
+                self._log(
+                    "[AVISO 429] O Instagram bloqueou a consulta anônima para fotos de perfil. "
+                    "Conecte sua conta no botão 'Conta Instagram' para baixar sem bloqueios."
+                )
             else:
                 self._log(f"[ERRO INSTALOADER] {err_msg}")
             return False
@@ -205,7 +236,9 @@ class InstagramDownloaderService:
             self._log(f"[ERRO] Falha inesperada: {e}")
             return False
 
-    def download_profile_posts(self, username: str, output_folder: str, max_posts: int = 5) -> bool:
+    def download_profile_posts(
+        self, username: str, output_folder: str, max_posts: int = 5
+    ) -> bool:
         """Baixa as publicações mais recentes de um perfil público."""
         username = username.strip().replace("@", "")
         if not username:
@@ -237,7 +270,10 @@ class InstagramDownloaderService:
         except instaloader.exceptions.InstaloaderException as e:
             err_msg = str(e)
             if "429" in err_msg or "Too Many Requests" in err_msg:
-                self._log("[AVISO 429] O Instagram bloqueou a consulta anônima. Conecte sua conta no botão 'Conta Instagram' para contornar essa restrição.")
+                self._log(
+                    "[AVISO 429] O Instagram bloqueou a consulta anônima. "
+                    "Conecte sua conta no botão 'Conta Instagram' para contornar essa restrição."
+                )
             else:
                 self._log(f"[ERRO INSTALOADER] {err_msg}")
             return False
