@@ -1,4 +1,5 @@
 import os
+import sys
 import threading
 from datetime import datetime
 from tkinter import filedialog, messagebox
@@ -23,7 +24,8 @@ class PdfView(ctk.CTkFrame):
     - Unir múltiplos documentos (Merge)
     - Extração de páginas específicas (Split/Extract)
     - Proteção e criptografia por senha
-    - Extração de conteúdo textual
+    - Desbloqueio e remoção de senha de PDFs
+    - Extração de conteúdo textual para TXT
     """
 
     def __init__(self, master, **kwargs):
@@ -32,8 +34,13 @@ class PdfView(ctk.CTkFrame):
         self.service = PdfService(log_callback=self._append_log)
         self.is_processing = False
 
+        # Pasta padrão para salvar saídas de PDF
+        self.default_output_folder = os.path.abspath(
+            os.path.join(os.path.expanduser("~"), "Documents", "PyToolbox_PDFs")
+        )
+
         # Lista de arquivos para o modo de união
-        self.merge_files = []
+        self.merge_files: list[str] = []
 
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
@@ -56,7 +63,7 @@ class PdfView(ctk.CTkFrame):
 
         subtitle = ctk.CTkLabel(
             header_frame,
-            text="Mescle documentos, extraia intervalos de páginas, proteja com senha ou extraia texto puro.",
+            text="Mescle documentos, extraia páginas, adicione ou remova senhas e extraia texto puro.",
             font=FONT_BODY,
             text_color=COLORS["text_secondary"],
         )
@@ -76,7 +83,13 @@ class PdfView(ctk.CTkFrame):
         # Seletor de Modo
         self.mode_segmented = ctk.CTkSegmentedButton(
             self.main_card,
-            values=["Unir PDFs", "Extrair Páginas", "Proteger com Senha", "Extrair Texto"],
+            values=[
+                "Unir PDFs",
+                "Extrair Páginas",
+                "Proteger com Senha",
+                "Desbloquear PDF",
+                "Extrair Texto",
+            ],
             command=self._on_mode_change,
             font=FONT_BODY,
             height=32,
@@ -104,12 +117,104 @@ class PdfView(ctk.CTkFrame):
             self._render_extract_mode()
         elif mode == "Proteger com Senha":
             self._render_protect_mode()
+        elif mode == "Desbloquear PDF":
+            self._render_unlock_mode()
         elif mode == "Extrair Texto":
             self._render_text_mode()
 
-    # --- MODO 1: UNIR PDFS ---
+    # ==========================================
+    # UTILITÁRIOS DE DESTINO E NOMENCLATURA
+    # ==========================================
+    def _add_destination_controls(
+        self, parent, default_filename: str, label_prefix: str = "Arquivo"
+    ):
+        """
+        Adiciona os campos padrão de 'Pasta de Destino' e 'Nome do Arquivo'
+        em um layout consistente e personalizável.
+        """
+        # 1. Pasta de Destino
+        ctk.CTkLabel(
+            parent,
+            text="Pasta de Destino:",
+            font=FONT_BODY_BOLD,
+            text_color=COLORS["text_primary"],
+        ).grid(row=parent.grid_size()[1], column=0, padx=(0, 14), pady=(0, 8), sticky="w")
+
+        folder_row = parent.grid_size()[1] - 1
+        folder_frame = ctk.CTkFrame(parent, fg_color="transparent")
+        folder_frame.grid(row=folder_row, column=1, columnspan=2, pady=(0, 8), sticky="ew")
+
+        dest_folder_entry = ctk.CTkEntry(
+            folder_frame,
+            font=FONT_BODY,
+            height=32,
+            corner_radius=6,
+            border_color=COLORS["border"],
+            fg_color=COLORS["bg_input"],
+            text_color=COLORS["text_primary"],
+        )
+        dest_folder_entry.insert(0, self.default_output_folder)
+        dest_folder_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+        def _browse_folder():
+            chosen = filedialog.askdirectory(title="Selecione a Pasta de Destino")
+            if chosen:
+                dest_folder_entry.delete(0, "end")
+                dest_folder_entry.insert(0, os.path.abspath(chosen))
+
+        ctk.CTkButton(
+            folder_frame,
+            text="Procurar...",
+            font=FONT_BODY,
+            width=90,
+            height=32,
+            corner_radius=6,
+            fg_color=COLORS["btn_secondary_bg"],
+            hover_color=COLORS["btn_secondary_hover"],
+            text_color=COLORS["btn_secondary_text"],
+            command=_browse_folder,
+        ).pack(side="right")
+
+        # 2. Nome do Arquivo
+        name_row = parent.grid_size()[1]
+        ctk.CTkLabel(
+            parent,
+            text=f"Nome do {label_prefix}:",
+            font=FONT_BODY_BOLD,
+            text_color=COLORS["text_primary"],
+        ).grid(row=name_row, column=0, padx=(0, 14), pady=(0, 12), sticky="w")
+
+        filename_entry = ctk.CTkEntry(
+            parent,
+            font=FONT_BODY,
+            height=32,
+            corner_radius=6,
+            border_color=COLORS["border"],
+            fg_color=COLORS["bg_input"],
+            text_color=COLORS["text_primary"],
+        )
+        filename_entry.insert(0, default_filename)
+        filename_entry.grid(row=name_row, column=1, columnspan=2, pady=(0, 12), sticky="ew")
+
+        return dest_folder_entry, filename_entry
+
+    def _resolve_output_filepath(
+        self, folder_entry: ctk.CTkEntry, filename_entry: ctk.CTkEntry, default_ext: str = ".pdf"
+    ) -> str:
+        """Gera e valida o caminho absoluto final combinando a pasta e o nome do arquivo."""
+        folder = folder_entry.get().strip() or self.default_output_folder
+        filename = filename_entry.get().strip() or f"saida{default_ext}"
+
+        if not filename.lower().endswith(default_ext.lower()):
+            filename += default_ext
+
+        os.makedirs(folder, exist_ok=True)
+        return os.path.abspath(os.path.join(folder, filename))
+
+    # ==========================================
+    # MODO 1: UNIR PDFS
+    # ==========================================
     def _render_merge_mode(self):
-        # Ações da lista
         actions_bar = ctk.CTkFrame(self.form_container, fg_color="transparent")
         actions_bar.pack(fill="x", pady=(0, 10))
         actions_bar.grid_columnconfigure(0, weight=1)
@@ -121,21 +226,20 @@ class PdfView(ctk.CTkFrame):
             text_color=COLORS["text_primary"],
         ).grid(row=0, column=0, sticky="w")
 
-        add_btn = ctk.CTkButton(
+        ctk.CTkButton(
             actions_bar,
             text="+ Adicionar PDFs",
             font=FONT_BODY,
             width=125,
             height=30,
             corner_radius=6,
-            fg_color=COLORS["btn_secondary_bg"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["btn_secondary_text"],
+            fg_color=COLORS["accent"],
+            hover_color=COLORS["accent_hover"],
+            text_color=COLORS["accent_text"],
             command=self._add_merge_files,
-        )
-        add_btn.grid(row=0, column=1, padx=(0, 8))
+        ).grid(row=0, column=1, padx=(0, 8))
 
-        clear_btn = ctk.CTkButton(
+        ctk.CTkButton(
             actions_bar,
             text="Limpar Lista",
             font=FONT_BODY,
@@ -146,13 +250,12 @@ class PdfView(ctk.CTkFrame):
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
             command=self._clear_merge_list,
-        )
-        clear_btn.grid(row=0, column=2)
+        ).grid(row=0, column=2)
 
-        # Lista com scroll dos arquivos adicionados
+        # Lista com scroll dos arquivos
         self.merge_scroll_frame = ctk.CTkScrollableFrame(
             self.form_container,
-            height=140,
+            height=130,
             corner_radius=6,
             fg_color=COLORS["bg_card_secondary"],
             border_width=1,
@@ -161,40 +264,14 @@ class PdfView(ctk.CTkFrame):
         self.merge_scroll_frame.pack(fill="x", pady=(0, 12))
         self._refresh_merge_list_ui()
 
-        # Destino
-        dest_bar = ctk.CTkFrame(self.form_container, fg_color="transparent")
-        dest_bar.pack(fill="x", pady=(0, 16))
-        dest_bar.grid_columnconfigure(1, weight=1)
+        # Configurações de Destino
+        dest_grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
+        dest_grid.pack(fill="x", pady=(0, 14))
+        dest_grid.grid_columnconfigure(1, weight=1)
 
-        ctk.CTkLabel(
-            dest_bar, text="Salvar como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=0, column=0, padx=(0, 14), sticky="w")
-
-        self.merge_dest_entry = ctk.CTkEntry(
-            dest_bar,
-            font=FONT_BODY,
-            height=34,
-            corner_radius=6,
-            placeholder_text="Escolha onde salvar o arquivo mesclado (.pdf)",
-            border_color=COLORS["border"],
-            fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"],
+        self.merge_folder_entry, self.merge_filename_entry = self._add_destination_controls(
+            dest_grid, default_filename="documento_unificado.pdf"
         )
-        self.merge_dest_entry.grid(row=0, column=1, padx=(0, 8), sticky="ew")
-
-        dest_btn = ctk.CTkButton(
-            dest_bar,
-            text="Procurar...",
-            font=FONT_BODY,
-            width=90,
-            height=34,
-            corner_radius=6,
-            fg_color=COLORS["btn_secondary_bg"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["btn_secondary_text"],
-            command=self._browse_merge_destination,
-        )
-        dest_btn.grid(row=0, column=2)
 
         # Botão Principal de Ação
         self.action_btn = ctk.CTkButton(
@@ -263,7 +340,7 @@ class PdfView(ctk.CTkFrame):
 
             # Botão Subir
             if idx > 0:
-                up_btn = ctk.CTkButton(
+                ctk.CTkButton(
                     row_frame,
                     text="▲",
                     width=28,
@@ -274,12 +351,11 @@ class PdfView(ctk.CTkFrame):
                     hover_color=COLORS["btn_secondary_hover"],
                     text_color=COLORS["btn_secondary_text"],
                     command=lambda i=idx: self._move_file(i, -1),
-                )
-                up_btn.grid(row=0, column=2, padx=2)
+                ).grid(row=0, column=2, padx=2)
 
             # Botão Descer
             if idx < len(self.merge_files) - 1:
-                down_btn = ctk.CTkButton(
+                ctk.CTkButton(
                     row_frame,
                     text="▼",
                     width=28,
@@ -290,11 +366,10 @@ class PdfView(ctk.CTkFrame):
                     hover_color=COLORS["btn_secondary_hover"],
                     text_color=COLORS["btn_secondary_text"],
                     command=lambda i=idx: self._move_file(i, 1),
-                )
-                down_btn.grid(row=0, column=3, padx=2)
+                ).grid(row=0, column=3, padx=2)
 
             # Botão Remover
-            del_btn = ctk.CTkButton(
+            ctk.CTkButton(
                 row_frame,
                 text="✕",
                 width=28,
@@ -305,8 +380,7 @@ class PdfView(ctk.CTkFrame):
                 hover_color=COLORS["error"][0],
                 text_color=COLORS["btn_secondary_text"],
                 command=lambda i=idx: self._remove_file(i),
-            )
-            del_btn.grid(row=0, column=4, padx=(2, 6))
+            ).grid(row=0, column=4, padx=(2, 6))
 
     def _move_file(self, index: int, offset: int):
         target = index + offset
@@ -322,16 +396,6 @@ class PdfView(ctk.CTkFrame):
             self.merge_files.pop(index)
             self._refresh_merge_list_ui()
 
-    def _browse_merge_destination(self):
-        output = filedialog.asksaveasfilename(
-            title="Salvar PDF Unificado Como",
-            defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")],
-        )
-        if output:
-            self.merge_dest_entry.delete(0, "end")
-            self.merge_dest_entry.insert(0, os.path.abspath(output))
-
     def _execute_merge(self):
         if len(self.merge_files) < 2:
             messagebox.showwarning(
@@ -339,70 +403,69 @@ class PdfView(ctk.CTkFrame):
             )
             return
 
-        dest = self.merge_dest_entry.get().strip()
-        if not dest:
-            messagebox.showwarning("Destino Obrigatório", "Por favor, defina o arquivo de destino.")
-            return
-
+        dest = self._resolve_output_filepath(
+            self.merge_folder_entry, self.merge_filename_entry, default_ext=".pdf"
+        )
         self._run_async_task(
             "União de PDFs", lambda: self.service.merge_pdfs(self.merge_files, dest)
         )
 
-    # --- MODO 2: EXTRAIR PÁGINAS ---
+    # ==========================================
+    # MODO 2: EXTRAIR PÁGINAS
+    # ==========================================
     def _render_extract_mode(self):
         grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
-        grid.pack(fill="x", pady=(0, 16))
+        grid.pack(fill="x", pady=(0, 14))
         grid.grid_columnconfigure(1, weight=1)
 
         # 1. Arquivo de Origem
         ctk.CTkLabel(
             grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
+        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
 
         self.extract_src_entry = ctk.CTkEntry(
             grid,
             font=FONT_BODY,
-            height=34,
+            height=32,
             corner_radius=6,
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
         )
-        self.extract_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
+        self.extract_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 8), sticky="ew")
 
-        src_btn = ctk.CTkButton(
+        ctk.CTkButton(
             grid,
             text="Selecionar...",
             font=FONT_BODY,
-            width=95,
-            height=34,
+            width=90,
+            height=32,
             corner_radius=6,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
             command=self._browse_extract_source,
-        )
-        src_btn.grid(row=0, column=2, pady=(0, 10))
+        ).grid(row=0, column=2, pady=(0, 8))
 
-        # Status do documento de origem
+        # Status do documento
         self.extract_info_label = ctk.CTkLabel(
             grid,
             text="Selecione um arquivo PDF para analisar o número de páginas.",
             font=FONT_SMALL,
             text_color=COLORS["text_secondary"],
         )
-        self.extract_info_label.grid(row=1, column=1, columnspan=2, pady=(0, 12), sticky="w")
+        self.extract_info_label.grid(row=1, column=1, columnspan=2, pady=(0, 10), sticky="w")
 
         # 2. Intervalo de Páginas
         ctk.CTkLabel(
             grid, text="Páginas a Extrair:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=2, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
+        ).grid(row=2, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
 
         self.extract_range_entry = ctk.CTkEntry(
             grid,
             font=FONT_BODY,
-            height=34,
+            height=32,
             corner_radius=6,
             placeholder_text="Ex: 1-3, 5, 8-10",
             border_color=COLORS["border"],
@@ -411,36 +474,10 @@ class PdfView(ctk.CTkFrame):
         )
         self.extract_range_entry.grid(row=2, column=1, columnspan=2, pady=(0, 10), sticky="ew")
 
-        # 3. Arquivo de Destino
-        ctk.CTkLabel(
-            grid, text="Salvar Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=3, column=0, padx=(0, 14), sticky="w")
-
-        self.extract_dest_entry = ctk.CTkEntry(
-            grid,
-            font=FONT_BODY,
-            height=34,
-            corner_radius=6,
-            placeholder_text="Defina o nome do arquivo final (.pdf)",
-            border_color=COLORS["border"],
-            fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"],
+        # 3. Destino e Nome
+        self.extract_folder_entry, self.extract_filename_entry = self._add_destination_controls(
+            grid, default_filename="paginas_extraidas.pdf"
         )
-        self.extract_dest_entry.grid(row=3, column=1, padx=(0, 8), sticky="ew")
-
-        dest_btn = ctk.CTkButton(
-            grid,
-            text="Procurar...",
-            font=FONT_BODY,
-            width=95,
-            height=34,
-            corner_radius=6,
-            fg_color=COLORS["btn_secondary_bg"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["btn_secondary_text"],
-            command=self._browse_extract_destination,
-        )
-        dest_btn.grid(row=3, column=2)
 
         # Botão Principal
         self.action_btn = ctk.CTkButton(
@@ -464,7 +501,6 @@ class PdfView(ctk.CTkFrame):
             self.extract_src_entry.delete(0, "end")
             self.extract_src_entry.insert(0, os.path.abspath(file_path))
 
-            # Analisa metadados do PDF
             info = self.service.get_pdf_info(file_path)
             if info["error"]:
                 self.extract_info_label.configure(
@@ -476,20 +512,9 @@ class PdfView(ctk.CTkFrame):
                     text_color=COLORS["text_secondary"],
                 )
 
-    def _browse_extract_destination(self):
-        output = filedialog.asksaveasfilename(
-            title="Salvar Páginas Extraídas Como",
-            defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")],
-        )
-        if output:
-            self.extract_dest_entry.delete(0, "end")
-            self.extract_dest_entry.insert(0, os.path.abspath(output))
-
     def _execute_extract(self):
         src = self.extract_src_entry.get().strip()
         ranges = self.extract_range_entry.get().strip()
-        dest = self.extract_dest_entry.get().strip()
 
         if not src or not os.path.exists(src):
             messagebox.showwarning("Arquivo Inválido", "Selecione um arquivo PDF válido.")
@@ -501,60 +526,60 @@ class PdfView(ctk.CTkFrame):
             )
             return
 
-        if not dest:
-            messagebox.showwarning("Destino Obrigatório", "Defina o caminho do arquivo de destino.")
-            return
-
+        dest = self._resolve_output_filepath(
+            self.extract_folder_entry, self.extract_filename_entry, default_ext=".pdf"
+        )
         self._run_async_task(
             "Extração de Páginas", lambda: self.service.extract_pages(src, ranges, dest)
         )
 
-    # --- MODO 3: PROTEGER COM SENHA ---
+    # ==========================================
+    # MODO 3: PROTEGER COM SENHA
+    # ==========================================
     def _render_protect_mode(self):
         grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
-        grid.pack(fill="x", pady=(0, 16))
+        grid.pack(fill="x", pady=(0, 14))
         grid.grid_columnconfigure(1, weight=1)
 
         # 1. Origem
         ctk.CTkLabel(
             grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
+        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
 
         self.protect_src_entry = ctk.CTkEntry(
             grid,
             font=FONT_BODY,
-            height=34,
+            height=32,
             corner_radius=6,
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
         )
-        self.protect_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
+        self.protect_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 8), sticky="ew")
 
-        src_btn = ctk.CTkButton(
+        ctk.CTkButton(
             grid,
             text="Selecionar...",
             font=FONT_BODY,
-            width=95,
-            height=34,
+            width=90,
+            height=32,
             corner_radius=6,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
             command=self._browse_protect_source,
-        )
-        src_btn.grid(row=0, column=2, pady=(0, 10))
+        ).grid(row=0, column=2, pady=(0, 8))
 
         # 2. Senha
         ctk.CTkLabel(
             grid, text="Senha de Proteção:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=1, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
+        ).grid(row=1, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
 
         self.protect_pass_entry = ctk.CTkEntry(
             grid,
             font=FONT_BODY,
-            height=34,
+            height=32,
             corner_radius=6,
             show="•",
             placeholder_text="Digite a senha para criptografar o documento",
@@ -564,36 +589,10 @@ class PdfView(ctk.CTkFrame):
         )
         self.protect_pass_entry.grid(row=1, column=1, columnspan=2, pady=(0, 10), sticky="ew")
 
-        # 3. Destino
-        ctk.CTkLabel(
-            grid, text="Salvar Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=2, column=0, padx=(0, 14), sticky="w")
-
-        self.protect_dest_entry = ctk.CTkEntry(
-            grid,
-            font=FONT_BODY,
-            height=34,
-            corner_radius=6,
-            placeholder_text="Nome do arquivo criptografado (.pdf)",
-            border_color=COLORS["border"],
-            fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"],
+        # 3. Destino e Nome
+        self.protect_folder_entry, self.protect_filename_entry = self._add_destination_controls(
+            grid, default_filename="documento_protegido.pdf"
         )
-        self.protect_dest_entry.grid(row=2, column=1, padx=(0, 8), sticky="ew")
-
-        dest_btn = ctk.CTkButton(
-            grid,
-            text="Procurar...",
-            font=FONT_BODY,
-            width=95,
-            height=34,
-            corner_radius=6,
-            fg_color=COLORS["btn_secondary_bg"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["btn_secondary_text"],
-            command=self._browse_protect_destination,
-        )
-        dest_btn.grid(row=2, column=2)
 
         # Botão Principal
         self.action_btn = ctk.CTkButton(
@@ -617,20 +616,9 @@ class PdfView(ctk.CTkFrame):
             self.protect_src_entry.delete(0, "end")
             self.protect_src_entry.insert(0, os.path.abspath(file_path))
 
-    def _browse_protect_destination(self):
-        output = filedialog.asksaveasfilename(
-            title="Salvar PDF Protegido Como",
-            defaultextension=".pdf",
-            filetypes=[("Arquivo PDF", "*.pdf")],
-        )
-        if output:
-            self.protect_dest_entry.delete(0, "end")
-            self.protect_dest_entry.insert(0, os.path.abspath(output))
-
     def _execute_protect(self):
         src = self.protect_src_entry.get().strip()
         pwd = self.protect_pass_entry.get().strip()
-        dest = self.protect_dest_entry.get().strip()
 
         if not src or not os.path.exists(src):
             messagebox.showwarning("Arquivo Inválido", "Selecione um arquivo PDF válido.")
@@ -642,81 +630,160 @@ class PdfView(ctk.CTkFrame):
             )
             return
 
-        if not dest:
-            messagebox.showwarning("Destino Obrigatório", "Defina o caminho do arquivo de destino.")
-            return
-
+        dest = self._resolve_output_filepath(
+            self.protect_folder_entry, self.protect_filename_entry, default_ext=".pdf"
+        )
         self._run_async_task(
             "Criptografia de PDF", lambda: self.service.protect_pdf(src, pwd, dest)
         )
 
-    # --- MODO 4: EXTRAIR TEXTO ---
+    # ==========================================
+    # MODO 4: DESBLOQUEAR PDF
+    # ==========================================
+    def _render_unlock_mode(self):
+        grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
+        grid.pack(fill="x", pady=(0, 14))
+        grid.grid_columnconfigure(1, weight=1)
+
+        # 1. Origem
+        ctk.CTkLabel(
+            grid,
+            text="PDF Criptografado:",
+            font=FONT_BODY_BOLD,
+            text_color=COLORS["text_primary"],
+        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
+
+        self.unlock_src_entry = ctk.CTkEntry(
+            grid,
+            font=FONT_BODY,
+            height=32,
+            corner_radius=6,
+            placeholder_text="Selecione o arquivo protegido por senha...",
+            border_color=COLORS["border"],
+            fg_color=COLORS["bg_input"],
+            text_color=COLORS["text_primary"],
+        )
+        self.unlock_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 8), sticky="ew")
+
+        ctk.CTkButton(
+            grid,
+            text="Selecionar...",
+            font=FONT_BODY,
+            width=90,
+            height=32,
+            corner_radius=6,
+            fg_color=COLORS["btn_secondary_bg"],
+            hover_color=COLORS["btn_secondary_hover"],
+            text_color=COLORS["btn_secondary_text"],
+            command=self._browse_unlock_source,
+        ).grid(row=0, column=2, pady=(0, 8))
+
+        # 2. Senha Atual
+        ctk.CTkLabel(
+            grid, text="Senha do Arquivo:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
+        ).grid(row=1, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
+
+        self.unlock_pass_entry = ctk.CTkEntry(
+            grid,
+            font=FONT_BODY,
+            height=32,
+            corner_radius=6,
+            show="•",
+            placeholder_text="Digite a senha atual do documento",
+            border_color=COLORS["border"],
+            fg_color=COLORS["bg_input"],
+            text_color=COLORS["text_primary"],
+        )
+        self.unlock_pass_entry.grid(row=1, column=1, columnspan=2, pady=(0, 10), sticky="ew")
+
+        # 3. Destino e Nome
+        self.unlock_folder_entry, self.unlock_filename_entry = self._add_destination_controls(
+            grid, default_filename="documento_desbloqueado.pdf"
+        )
+
+        # Botão Principal
+        self.action_btn = ctk.CTkButton(
+            self.form_container,
+            text="Descriptografar e Remover Senha",
+            font=FONT_BODY_BOLD,
+            height=38,
+            corner_radius=6,
+            fg_color=COLORS["accent"],
+            hover_color=COLORS["accent_hover"],
+            text_color=COLORS["accent_text"],
+            command=self._execute_unlock,
+        )
+        self.action_btn.pack(fill="x")
+
+    def _browse_unlock_source(self):
+        file_path = filedialog.askopenfilename(
+            title="Selecione o PDF criptografado", filetypes=[("Arquivo PDF", "*.pdf")]
+        )
+        if file_path:
+            self.unlock_src_entry.delete(0, "end")
+            self.unlock_src_entry.insert(0, os.path.abspath(file_path))
+
+    def _execute_unlock(self):
+        src = self.unlock_src_entry.get().strip()
+        pwd = self.unlock_pass_entry.get().strip()
+
+        if not src or not os.path.exists(src):
+            messagebox.showwarning("Arquivo Inválido", "Selecione um arquivo PDF válido.")
+            return
+
+        if not pwd:
+            messagebox.showwarning(
+                "Senha Obrigatória", "Digite a senha atual para descriptografar."
+            )
+            return
+
+        dest = self._resolve_output_filepath(
+            self.unlock_folder_entry, self.unlock_filename_entry, default_ext=".pdf"
+        )
+        self._run_async_task("Desbloqueio de PDF", lambda: self.service.unlock_pdf(src, pwd, dest))
+
+    # ==========================================
+    # MODO 5: EXTRAIR TEXTO
+    # ==========================================
     def _render_text_mode(self):
         grid = ctk.CTkFrame(self.form_container, fg_color="transparent")
-        grid.pack(fill="x", pady=(0, 16))
+        grid.pack(fill="x", pady=(0, 14))
         grid.grid_columnconfigure(1, weight=1)
 
         # 1. Origem
         ctk.CTkLabel(
             grid, text="Arquivo de Origem:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 10), sticky="w")
+        ).grid(row=0, column=0, padx=(0, 14), pady=(0, 8), sticky="w")
 
         self.text_src_entry = ctk.CTkEntry(
             grid,
             font=FONT_BODY,
-            height=34,
+            height=32,
             corner_radius=6,
             placeholder_text="Selecione o arquivo PDF...",
             border_color=COLORS["border"],
             fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
         )
-        self.text_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 10), sticky="ew")
+        self.text_src_entry.grid(row=0, column=1, padx=(0, 8), pady=(0, 8), sticky="ew")
 
-        src_btn = ctk.CTkButton(
+        ctk.CTkButton(
             grid,
             text="Selecionar...",
             font=FONT_BODY,
-            width=95,
-            height=34,
+            width=90,
+            height=32,
             corner_radius=6,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
             command=self._browse_text_source,
-        )
-        src_btn.grid(row=0, column=2, pady=(0, 10))
+        ).grid(row=0, column=2, pady=(0, 8))
 
-        # 2. Destino (.txt)
-        ctk.CTkLabel(
-            grid, text="Salvar Texto Como:", font=FONT_BODY_BOLD, text_color=COLORS["text_primary"]
-        ).grid(row=1, column=0, padx=(0, 14), sticky="w")
-
-        self.text_dest_entry = ctk.CTkEntry(
-            grid,
-            font=FONT_BODY,
-            height=34,
-            corner_radius=6,
-            placeholder_text="Arquivo de texto final (.txt)",
-            border_color=COLORS["border"],
-            fg_color=COLORS["bg_input"],
-            text_color=COLORS["text_primary"],
+        # 2. Destino e Nome (.txt)
+        self.text_folder_entry, self.text_filename_entry = self._add_destination_controls(
+            grid, default_filename="texto_extraido.txt", label_prefix="Texto"
         )
-        self.text_dest_entry.grid(row=1, column=1, padx=(0, 8), sticky="ew")
-
-        dest_btn = ctk.CTkButton(
-            grid,
-            text="Procurar...",
-            font=FONT_BODY,
-            width=95,
-            height=34,
-            corner_radius=6,
-            fg_color=COLORS["btn_secondary_bg"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["btn_secondary_text"],
-            command=self._browse_text_destination,
-        )
-        dest_btn.grid(row=1, column=2)
 
         # Botão Principal
         self.action_btn = ctk.CTkButton(
@@ -740,33 +807,21 @@ class PdfView(ctk.CTkFrame):
             self.text_src_entry.delete(0, "end")
             self.text_src_entry.insert(0, os.path.abspath(file_path))
 
-    def _browse_text_destination(self):
-        output = filedialog.asksaveasfilename(
-            title="Salvar Texto Extraído Como",
-            defaultextension=".txt",
-            filetypes=[("Arquivo de Texto", "*.txt")],
-        )
-        if output:
-            self.text_dest_entry.delete(0, "end")
-            self.text_dest_entry.insert(0, os.path.abspath(output))
-
     def _execute_text(self):
         src = self.text_src_entry.get().strip()
-        dest = self.text_dest_entry.get().strip()
 
         if not src or not os.path.exists(src):
             messagebox.showwarning("Arquivo Inválido", "Selecione um arquivo PDF válido.")
             return
 
-        if not dest:
-            messagebox.showwarning(
-                "Destino Obrigatório", "Defina o caminho do arquivo .txt de destino."
-            )
-            return
-
+        dest = self._resolve_output_filepath(
+            self.text_folder_entry, self.text_filename_entry, default_ext=".txt"
+        )
         self._run_async_task("Extração de Texto", lambda: self.service.extract_text(src, dest))
 
-    # --- ACTIVITY CARD & CONCORRÊNCIA ---
+    # ==========================================
+    # LOGS E ATIVIDADE
+    # ==========================================
     def _build_activity_card(self):
         activity_card = ctk.CTkFrame(
             self,
@@ -775,31 +830,41 @@ class PdfView(ctk.CTkFrame):
             border_width=1,
             border_color=COLORS["border"],
         )
-        activity_card.grid(row=2, column=0, padx=32, pady=(0, 28), sticky="nsew")
+        activity_card.grid(row=2, column=0, padx=32, pady=(0, 24), sticky="nsew")
         activity_card.grid_columnconfigure(0, weight=1)
         activity_card.grid_rowconfigure(1, weight=1)
 
         header = ctk.CTkFrame(activity_card, fg_color="transparent")
         header.grid(row=0, column=0, padx=20, pady=(14, 8), sticky="ew")
-        header.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            header, text="Log de Operações", font=FONT_SECTION, text_color=COLORS["text_primary"]
-        ).grid(row=0, column=0, sticky="w")
-
-        clear_btn = ctk.CTkButton(
             header,
-            text="Limpar",
+            text="Registro de Atividades (Logs)",
+            font=FONT_SECTION,
+            text_color=COLORS["text_primary"],
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            header,
+            text="Abrir Pasta de Saída",
             font=FONT_SMALL,
-            width=70,
             height=26,
-            corner_radius=4,
             fg_color=COLORS["btn_secondary_bg"],
             hover_color=COLORS["btn_secondary_hover"],
             text_color=COLORS["btn_secondary_text"],
+            command=self._open_output_folder,
+        ).pack(side="right")
+
+        ctk.CTkButton(
+            header,
+            text="Limpar Log",
+            font=FONT_SMALL,
+            height=26,
+            fg_color="transparent",
+            hover_color=COLORS["btn_secondary_bg"],
+            text_color=COLORS["text_muted"],
             command=self._clear_logs,
-        )
-        clear_btn.grid(row=0, column=1)
+        ).pack(side="right", padx=(0, 6))
 
         self.log_textbox = ctk.CTkTextbox(
             activity_card,
@@ -807,12 +872,34 @@ class PdfView(ctk.CTkFrame):
             corner_radius=6,
             border_width=1,
             border_color=COLORS["border"],
-            fg_color=COLORS["bg_card_secondary"],
+            fg_color=COLORS["bg_input"],
             text_color=COLORS["text_primary"],
             wrap="word",
         )
         self.log_textbox.grid(row=1, column=0, padx=20, pady=(0, 16), sticky="nsew")
-        self._append_log("[SISTEMA] Módulo de PDF carregado. Selecione a operação acima.")
+        self._append_log("[PRONTO] Módulo de PDF inicializado. Selecione a operação acima.")
+
+    def _open_output_folder(self):
+        # Determina a pasta ativa baseada no modo atual
+        folder = self.default_output_folder
+        if hasattr(self, "merge_folder_entry") and self.merge_folder_entry.winfo_exists():
+            folder = self.merge_folder_entry.get().strip() or folder
+        elif hasattr(self, "extract_folder_entry") and self.extract_folder_entry.winfo_exists():
+            folder = self.extract_folder_entry.get().strip() or folder
+        elif hasattr(self, "protect_folder_entry") and self.protect_folder_entry.winfo_exists():
+            folder = self.protect_folder_entry.get().strip() or folder
+        elif hasattr(self, "unlock_folder_entry") and self.unlock_folder_entry.winfo_exists():
+            folder = self.unlock_folder_entry.get().strip() or folder
+        elif hasattr(self, "text_folder_entry") and self.text_folder_entry.winfo_exists():
+            folder = self.text_folder_entry.get().strip() or folder
+
+        os.makedirs(folder, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(folder)
+        else:
+            import subprocess
+
+            subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", folder])
 
     def _append_log(self, text: str):
         timestamp = datetime.now().strftime("%H:%M:%S")
@@ -855,6 +942,7 @@ class PdfView(ctk.CTkFrame):
             "Unir PDFs": "Unir Documentos PDF",
             "Extrair Páginas": "Extrair Páginas Selecionadas",
             "Proteger com Senha": "Criptografar e Salvar PDF",
+            "Desbloquear PDF": "Descriptografar e Remover Senha",
             "Extrair Texto": "Extrair Conteúdo Textual",
         }
         self.action_btn.configure(state="normal", text=action_names.get(mode, "Executar"))
