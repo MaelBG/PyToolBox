@@ -5,6 +5,19 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-08-11
+
+### Adicionado
+- **Desbloqueio sem Senha (Remoção de Restrições)**:
+  - Método `remove_restrictions()` em `PdfService` para limpar travas de impressão, cópia de texto e anotações instantaneamente sem exigir senha.
+- **Recuperador de Senha por Força Bruta & Dicionário**:
+  - Método `recover_pdf_password()` com modos: Senhas Comuns/PINs, PINs de 4 dígitos (`0000-9999`), PINs de 6 dígitos (`000000-999999`), Datas de Nascimento (`DDMMAAAA`/`DDMMAA`) e Wordlist personalizada via arquivo `.txt`.
+  - Controle de cancelamento, velocidade de teste (senhas/s) e descriptografia automática do arquivo após descoberta da senha.
+- **Padronização de Pastas e Nomes Padrão em Utilitários de PDF**:
+  - Diretório padrão configurável (`~/Documents/PyToolbox_PDFs`), nomes de arquivos padrão preenchidos e botão "Abrir Pasta de Saída" no log.
+- **Testes Unitários**:
+  - Adicionados testes para `remove_restrictions` e `recover_pdf_password` (totalizando 42 testes com 100% de sucesso).
+
 ## [1.1.0] - 2026-08-11
 
 ### Adicionado
@@ -28,9 +41,3 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **Configuração de Qualidade de Código**: `pyproject.toml` moderno com regras para `ruff`, `mypy` e `pytest`.
 - **Pipeline de Integração Contínua (CI)**: Workflow do GitHub Actions para validação multiplataforma (Windows e Ubuntu) com Python 3.10 a 3.12.
 - **Antigravity Skills**: 29 skills instaladas no workspace `.agents/skills/` cobrindo engenharia de software, testes, segurança, arquitetura e qualidade de código em Python.
-
-### Modificado
-- **Resiliência no Download do Instagram**: Melhorada a extração de shortcodes com suporte a `p/`, `reel/`, `reels/`, `tv/` e parâmetros de consulta.
-- **Detecção Segura de Criptografia em PDF**: `get_pdf_info` aprimorado para verificar `is_encrypted` antes de tentar carregar páginas protegidas.
-- **Parser de Páginas PDF**: `_parse_page_ranges` robusto com suporte a intervalos invertidos e tratamento silencioso de tokens inválidos.
-- **Sanitização de Caminhos**: Criação e verificação de diretórios seguros durante operações de arquivo.

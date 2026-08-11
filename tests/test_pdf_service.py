@@ -55,7 +55,7 @@ class TestPdfService:
 
         success = service.merge_pdfs([sample_pdf], output_path)
         assert success is False
-        assert any("Selecione ao menos 2 arquivos" in msg for msg in log_collector.logs)
+        assert any("pelo menos 2 arquivos" in msg for msg in log_collector.logs)
 
     def test_merge_pdfs_missing_file(self, sample_pdf, temp_dir, log_collector):
         service = PdfService(log_callback=log_collector)
@@ -115,3 +115,46 @@ class TestPdfService:
         success = service.extract_text(sample_pdf, txt_path)
         assert success is True
         assert os.path.exists(txt_path)
+
+    def test_remove_restrictions_unprotected(self, sample_pdf, temp_dir, log_collector):
+        service = PdfService(log_callback=log_collector)
+        out_path = os.path.join(temp_dir, "unrestricted.pdf")
+
+        success = service.remove_restrictions(sample_pdf, out_path)
+        assert success is True
+        assert os.path.exists(out_path)
+
+    def test_recover_pdf_password_numeric(self, sample_pdf, temp_dir, log_collector):
+        service = PdfService(log_callback=log_collector)
+        protected_path = os.path.join(temp_dir, "locked_pin.pdf")
+        recov_out = os.path.join(temp_dir, "recovered.pdf")
+
+        # Proteger com PIN de 4 dígitos
+        service.protect_pdf(sample_pdf, "0429", protected_path)
+
+        # Recuperar via modo numeric_4
+        success, found_pwd = service.recover_pdf_password(
+            pdf_path=protected_path, output_path=recov_out, mode="numeric_4"
+        )
+        assert success is True
+        assert found_pwd == "0429"
+        assert os.path.exists(recov_out)
+
+    def test_recover_pdf_password_custom_wordlist(self, sample_pdf, temp_dir, log_collector):
+        service = PdfService(log_callback=log_collector)
+        protected_path = os.path.join(temp_dir, "locked_word.pdf")
+        recov_out = os.path.join(temp_dir, "recovered_word.pdf")
+
+        service.protect_pdf(sample_pdf, "supersegredo", protected_path)
+
+        # Wordlist contendo a senha
+        wordlist = ["senha1", "teste", "supersegredo", "admin123"]
+        success, found_pwd = service.recover_pdf_password(
+            pdf_path=protected_path,
+            output_path=recov_out,
+            mode="wordlist",
+            custom_wordlist=wordlist,
+        )
+        assert success is True
+        assert found_pwd == "supersegredo"
+        assert os.path.exists(recov_out)

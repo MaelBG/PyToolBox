@@ -1,6 +1,9 @@
+import contextlib
 import os
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Any
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
@@ -12,8 +15,10 @@ class PdfService:
     - Mesclagem (Merge)
     - Divisão e Extração de Páginas (Split/Extract)
     - Criptografia e Proteção por Senha
-    - Desbloqueio e Descriptografia de PDF
-    - Extração de Texto
+    - Desbloqueio e Descriptografia com senha conhecida
+    - Remoção Automática de Restrições (Sem Senha / Owner Password)
+    - Recuperador de Senhas de Abertura (Brute-force / Dicionário / Datas / PINs)
+    - Extração de Conteúdo Textual
     """
 
     def __init__(self, log_callback: Callable[[str], None] | None = None) -> None:
@@ -33,7 +38,7 @@ class PdfService:
         return str(out)
 
     @staticmethod
-    def get_pdf_info(pdf_path: str) -> dict:
+    def get_pdf_info(pdf_path: str) -> dict[str, Any]:
         """
         Retorna metadados básicos do PDF como quantidade de páginas e se está criptografado.
 
@@ -65,43 +70,84 @@ class PdfService:
                 "error": str(e),
             }
 
+    @staticmethod
+    def _parse_page_ranges(range_str: str, total_pages: int) -> list[int]:
+        """
+        Interpreta string com intervalos de páginas (ex: '1-3, 5, 8-10')
+        e retorna uma lista ordenada de índices base-0 válidos.
+        """
+        if total_pages <= 0 or not range_str:
+            return []
+
+        selected_pages: set[int] = set()
+        parts = [p.strip() for p in range_str.split(",") if p.strip()]
+
+        for part in parts:
+            if "-" in part:
+                bounds = [b.strip() for b in part.split("-") if b.strip()]
+                if len(bounds) == 2 and bounds[0].isdigit() and bounds[1].isdigit():
+                    start_page = int(bounds[0])
+                    end_page = int(bounds[1])
+
+                    # Suporta intervalos invertidos (ex: 5-3)
+                    if start_page > end_page:
+                        start_page, end_page = end_page, start_page
+
+                    # Se todo o intervalo estiver fora dos limites, ignora
+                    if start_page > total_pages or end_page < 1:
+                        continue
+
+                    # Garante limites válidos [1, total_pages]
+                    start_page = max(1, min(start_page, total_pages))
+                    end_page = max(1, min(end_page, total_pages))
+
+                    for page_num in range(start_page, end_page + 1):
+                        selected_pages.add(page_num - 1)
+            elif part.isdigit():
+                page_num = int(part)
+                if 1 <= page_num <= total_pages:
+                    selected_pages.add(page_num - 1)
+
+        return sorted(selected_pages)
+
     def merge_pdfs(self, pdf_paths: list[str], output_path: str) -> bool:
-        """
-        Mescla uma lista ordenada de PDFs em um único arquivo.
-
-        Args:
-            pdf_paths: Lista de caminhos de arquivos PDF para unir.
-            output_path: Caminho do arquivo final gerado.
-
-        Returns:
-            True se a operação for concluída com sucesso, False caso contrário.
-        """
+        """Une múltiplos arquivos PDF em um único arquivo na ordem especificada."""
         if not pdf_paths or len(pdf_paths) < 2:
-            self._log("[ERRO] Selecione ao menos 2 arquivos PDF para mesclar.")
+            self._log("[ERRO] São necessários pelo menos 2 arquivos PDF para mesclar.")
             return False
 
         if not output_path:
             self._log("[ERRO] Caminho de saída não informado.")
             return False
 
-        self._log(f"[INFO] Iniciando união de {len(pdf_paths)} documentos...")
+        self._log(f"[INFO] Iniciando união de {len(pdf_paths)} arquivos...")
         writer = PdfWriter()
 
         try:
-            for idx, path in enumerate(pdf_paths, start=1):
+            total_pages = 0
+            for path in pdf_paths:
                 if not os.path.exists(path):
                     self._log(f"[ERRO] Arquivo não encontrado: {path}")
                     return False
-                self._log(
-                    f"[PROCESSANDO] ({idx}/{len(pdf_paths)}) Anexando: {os.path.basename(path)}"
-                )
-                writer.append(path)
+
+                reader = PdfReader(path)
+                if reader.is_encrypted:
+                    self._log(
+                        f"[AVISO] O arquivo '{os.path.basename(path)}' está criptografado. Desbloqueie-o antes de unir."
+                    )
+                    return False
+
+                for page in reader.pages:
+                    writer.add_page(page)
+                    total_pages += 1
 
             safe_out = self._resolve_safe_output(output_path)
             with open(safe_out, "wb") as f_out:
                 writer.write(f_out)
 
-            self._log(f"[CONCLUÍDO] PDF mesclado com sucesso salvo em:\n  -> {safe_out}")
+            self._log(
+                f"[CONCLUÍDO] {len(pdf_paths)} PDFs unidos com sucesso ({total_pages} páginas):\n  -> {safe_out}"
+            )
             return True
 
         except (PdfReadError, OSError) as e:
@@ -113,57 +159,8 @@ class PdfService:
         finally:
             writer.close()
 
-    @staticmethod
-    def _parse_page_ranges(range_str: str, total_pages: int) -> list[int]:
-        """
-        Converte strings de intervalos como '1-3, 5, 8-10' em lista de índices 0-indexed.
-
-        Args:
-            range_str: String contendo páginas e/ou intervalos separados por vírgula.
-            total_pages: Total de páginas do documento.
-
-        Returns:
-            Lista ordenada e sem duplicatas de índices (0-based).
-        """
-        if not range_str or total_pages <= 0:
-            return []
-
-        selected_pages = set()
-        parts = [p.strip() for p in range_str.split(",") if p.strip()]
-
-        for part in parts:
-            try:
-                if "-" in part:
-                    start_str, end_str = part.split("-", 1)
-                    start = int(start_str.strip())
-                    end = int(end_str.strip())
-                    if start > end:
-                        start, end = end, start
-                    for p in range(start, end + 1):
-                        if 1 <= p <= total_pages:
-                            selected_pages.add(p - 1)
-                else:
-                    p = int(part.strip())
-                    if 1 <= p <= total_pages:
-                        selected_pages.add(p - 1)
-            except ValueError:
-                # Ignora tokens inválidos não numéricos
-                continue
-
-        return sorted(selected_pages)
-
     def extract_pages(self, pdf_path: str, page_ranges: str, output_path: str) -> bool:
-        """
-        Extrai páginas específicas de um PDF para um novo documento.
-
-        Args:
-            pdf_path: Arquivo PDF de origem.
-            page_ranges: Intervalo de páginas (ex: '1-3, 5').
-            output_path: Arquivo PDF de destino.
-
-        Returns:
-            True se extraído com sucesso, False caso contrário.
-        """
+        """Extrai páginas específicas de um PDF para um novo documento."""
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo de origem não encontrado: {pdf_path}")
             return False
@@ -214,17 +211,7 @@ class PdfService:
             writer.close()
 
     def protect_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
-        """
-        Aplica criptografia AES e senha a um PDF.
-
-        Args:
-            pdf_path: Arquivo PDF de origem.
-            password: Senha para proteção.
-            output_path: Arquivo PDF de destino.
-
-        Returns:
-            True se protegido com sucesso, False caso contrário.
-        """
+        """Aplica criptografia AES e senha a um PDF."""
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
             return False
@@ -263,17 +250,7 @@ class PdfService:
             writer.close()
 
     def unlock_pdf(self, pdf_path: str, password: str, output_path: str) -> bool:
-        """
-        Desbloqueia e remove a proteção por senha de um PDF criptografado.
-
-        Args:
-            pdf_path: Arquivo PDF protegido.
-            password: Senha para desbloqueio.
-            output_path: Arquivo PDF resultante descriptografado.
-
-        Returns:
-            True se desbloqueado com sucesso, False caso contrário.
-        """
+        """Desbloqueia e remove a proteção por senha de um PDF criptografado."""
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
             return False
@@ -309,17 +286,281 @@ class PdfService:
         finally:
             writer.close()
 
-    def extract_text(self, pdf_path: str, output_txt_path: str) -> bool:
+    def remove_restrictions(self, pdf_path: str, output_path: str) -> bool:
         """
-        Extrai todo o conteúdo textual do PDF e salva em arquivo .txt.
+        Remove travas de permissão, edição, cópia de texto e impressão de um PDF (Owner Password)
+        sem a necessidade de saber a senha.
 
         Args:
-            pdf_path: Arquivo PDF de origem.
-            output_txt_path: Caminho do arquivo texto gerado.
+            pdf_path: Arquivo PDF com restrições.
+            output_path: Arquivo PDF limpo e irrestrito de destino.
 
         Returns:
-            True se extraído com sucesso, False caso contrário.
+            True se as restrições foram removidas com sucesso, False se exigir senha de abertura.
         """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False
+
+        if not output_path:
+            self._log("[ERRO] Caminho de saída não informado.")
+            return False
+
+        writer = PdfWriter()
+        try:
+            reader = PdfReader(pdf_path)
+            if reader.is_encrypted:
+                # Tenta abrir com senha de leitura vazia (padrão de proteção por permissões)
+                res = reader.decrypt("")
+                if res == 0:
+                    self._log(
+                        "[AVISO] Este PDF possui uma Senha de Abertura completa (User Password). "
+                        "Para este caso, utilize a aba 'Recuperar Senha' ou 'Desbloquear PDF'."
+                    )
+                    return False
+
+            for page in reader.pages:
+                writer.add_page(page)
+
+            safe_out = self._resolve_safe_output(output_path)
+            with open(safe_out, "wb") as f_out:
+                writer.write(f_out)
+
+            self._log(
+                f"[SUCESSO] Todas as restrições de cópia, impressão e edição foram removidas!\n  -> {safe_out}"
+            )
+            return True
+
+        except Exception as e:
+            self._log(f"[ERRO] Falha ao remover restrições do PDF: {e}")
+            return False
+        finally:
+            writer.close()
+
+    def recover_pdf_password(
+        self,
+        pdf_path: str,
+        output_path: str | None = None,
+        mode: str = "common",
+        custom_wordlist: list[str] | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+        progress_callback: Callable[[int, int, str], None] | None = None,
+    ) -> tuple[bool, str | None]:
+        """
+        Tenta descobrir a senha de abertura de um PDF por análise de dicionário,
+        dígitos (PINs), datas ou lista personalizada.
+
+        Args:
+            pdf_path: Arquivo PDF criptografado.
+            output_path: Caminho opcional para salvar o PDF já descriptografado se encontrar a senha.
+            mode: Modo de busca ('common', 'numeric_4', 'numeric_6', 'dates', 'wordlist').
+            custom_wordlist: Lista de senhas personalizadas (para modo 'wordlist').
+            cancel_check: Função de verificação se o usuário solicitou cancelamento.
+            progress_callback: Callback (tentativa_atual, total_estimado, status_msg).
+
+        Returns:
+            Tupla (sucesso: bool, senha_encontrada: str | None).
+        """
+        if not os.path.exists(pdf_path):
+            self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
+            return False, None
+
+        try:
+            reader = PdfReader(pdf_path)
+            if not reader.is_encrypted:
+                self._log("[INFO] Este PDF não está criptografado!")
+                return True, ""
+        except Exception as e:
+            self._log(f"[ERRO] Não foi possível ler o PDF: {e}")
+            return False, None
+
+        candidates_generator, total_count = self._get_password_candidates(mode, custom_wordlist)
+        self._log(f"[INÍCIO] Iniciando busca no modo '{mode}' (~{total_count} combinações)...")
+
+        start_time = time.time()
+        tested = 0
+        found_password = None
+
+        try:
+            for pwd in candidates_generator:
+                if cancel_check and cancel_check():
+                    self._log("[CANCELADO] Busca de senha interrompida pelo usuário.")
+                    return False, None
+
+                tested += 1
+
+                # Testa a senha atual
+                try:
+                    res = reader.decrypt(pwd)
+                    if res > 0:
+                        found_password = pwd
+                        break
+                except Exception:
+                    # Em caso de stream quebrado em teste específico, recria o reader
+                    with contextlib.suppress(Exception):
+                        reader = PdfReader(pdf_path)
+
+                if tested % 500 == 0 or tested == 1:
+                    elapsed = max(0.1, time.time() - start_time)
+                    speed = tested / elapsed
+                    if progress_callback:
+                        progress_callback(
+                            tested, total_count, f"{tested}/{total_count} ({speed:.0f} senhas/s)"
+                        )
+
+            elapsed = max(0.1, time.time() - start_time)
+            if found_password is not None:
+                self._log(
+                    f"🎉 [SENHA ENCONTRADA!] A senha correta é: '{found_password}' "
+                    f"({tested} tentativas em {elapsed:.1f}s)"
+                )
+
+                # Se foi especificado caminho de saída, gera o PDF descriptografado
+                if output_path:
+                    self.unlock_pdf(pdf_path, found_password, output_path)
+
+                return True, found_password
+            else:
+                self._log(
+                    f"[FIM] Nenhuma senha válida encontrada após testar {tested} combinações em {elapsed:.1f}s."
+                )
+                return False, None
+
+        except Exception as e:
+            self._log(f"[ERRO] Falha durante recuperação de senha: {e}")
+            return False, None
+
+    @staticmethod
+    def _get_password_candidates(
+        mode: str, custom_wordlist: list[str] | None = None
+    ) -> tuple[Generator[str, None, None], int]:
+        """Gera geradores de candidatos de senha e total estimado para cada modo."""
+        if mode == "numeric_4":
+            total = 10_000
+
+            def _gen():
+                for i in range(10_000):
+                    yield f"{i:04d}"
+
+            return _gen(), total
+
+        elif mode == "numeric_6":
+            total = 1_000_000
+
+            def _gen():
+                for i in range(1_000_000):
+                    yield f"{i:06d}"
+
+            return _gen(), total
+
+        elif mode == "dates":
+            # Datas de 1950 a 2030 nos formatos DDMMAAAA, DDMMAA e AAAAMMDD
+            days = [f"{d:02d}" for d in range(1, 32)]
+            months = [f"{m:02d}" for m in range(1, 13)]
+            years = [str(y) for y in range(1950, 2031)]
+            short_years = [f"{y:02d}" for y in range(100)]
+
+            # Combinações estimadas
+            total = (
+                (len(days) * len(months) * len(years))
+                + (len(days) * len(months) * len(short_years))
+                + (len(years) * len(months) * len(days))
+            )
+
+            def _gen():
+                for y in years:
+                    for m in months:
+                        for d in days:
+                            yield f"{d}{m}{y}"
+                            yield f"{d}/{m}/{y}"
+                            yield f"{y}{m}{d}"
+                for sy in short_years:
+                    for m in months:
+                        for d in days:
+                            yield f"{d}{m}{sy}"
+
+            return _gen(), total
+
+        elif mode == "wordlist" and custom_wordlist:
+            total = len(custom_wordlist)
+
+            def _gen():
+                for w in custom_wordlist:
+                    yield w.strip()
+
+            return _gen(), total
+
+        else:  # Modo 'common'
+            common_passwords = [
+                "",
+                "1234",
+                "12345",
+                "123456",
+                "1234567",
+                "12345678",
+                "123456789",
+                "0000",
+                "1111",
+                "2222",
+                "3333",
+                "4444",
+                "5555",
+                "6666",
+                "7777",
+                "8888",
+                "9999",
+                "000000",
+                "111111",
+                "222222",
+                "333333",
+                "444444",
+                "555555",
+                "666666",
+                "777777",
+                "888888",
+                "999999",
+                "password",
+                "Password",
+                "PASSWORD",
+                "senha",
+                "Senha",
+                "SENHA",
+                "admin",
+                "Admin",
+                "ADMIN",
+                "root",
+                "master",
+                "secret",
+                "default",
+                "user",
+                "guest",
+                "123",
+                "1234567890",
+                "0123456",
+                "qwerty",
+                "abc123",
+                "teste",
+                "documento",
+                "arquivo",
+                "holerite",
+                "fatura",
+                "extrato",
+                "declaracao",
+                "contrato",
+                "relatorio",
+            ]
+            # Adiciona os 1.000 PINs mais comuns
+            pins = [f"{i:04d}" for i in range(1000)]
+            all_common = list(dict.fromkeys(common_passwords + pins))
+            total = len(all_common)
+
+            def _gen():
+                yield from all_common
+
+            return _gen(), total
+
+    def extract_text(self, pdf_path: str, output_txt_path: str) -> bool:
+        """Extrai todo o conteúdo textual do PDF e salva em arquivo .txt."""
         if not os.path.exists(pdf_path):
             self._log(f"[ERRO] Arquivo não encontrado: {pdf_path}")
             return False
